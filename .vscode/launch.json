@@ -1,0 +1,84 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Debug Gecit",
+            "target": "Gecit",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug Gecit"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Release Gecit",
+            "target": "Gecit",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release Gecit"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Debug gecit-engine",
+            "target": "gecit-engine",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug gecit-engine"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Release gecit-engine",
+            "target": "gecit-engine",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release gecit-engine"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Debug gecit-helper",
+            "target": "gecit-helper",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug gecit-helper"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Release gecit-helper",
+            "target": "gecit-helper",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release gecit-helper"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Debug gecit-probe",
+            "target": "gecit-probe",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug gecit-probe"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Discord DPI}",
+            "name": "Release gecit-probe",
+            "target": "gecit-probe",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release gecit-probe"
+        }
+    ]
+}

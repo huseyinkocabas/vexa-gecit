@@ -1,0 +1,59 @@
+import AppKit
+import SwiftUI
+import GecitCore
+
+@main
+struct GecitApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        Window("Geçit", id: "main") {
+            MainView()
+                .environmentObject(delegate.model)
+                .frame(width: 480, height: 780)
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+        }
+
+        MenuBarExtra {
+            MenuContent()
+                .environmentObject(delegate.model)
+        } label: {
+            Image(systemName: delegate.model.state.menuSymbol)
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    // Created eagerly so the menu bar item and the window share one model.
+    @MainActor lazy var model = AppModel()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Single instance: hand over to the copy that is already running.
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? Gecit.bundleID)
+            .filter { $0 != NSRunningApplication.current }
+        if let other = others.first {
+            other.activate()
+            exit(0)
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = MainActor.assumeIsolated { model }
+    }
+
+    /// Closing the window keeps the connection; the app stays in the menu bar.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task { @MainActor in
+            let restored = await model.shutdownForQuit()
+            sender.reply(toApplicationShouldTerminate: restored)
+        }
+        return .terminateLater
+    }
+}
+
