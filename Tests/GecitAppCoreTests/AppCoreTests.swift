@@ -398,6 +398,84 @@ let allDiscord = Set(CheckID.discordChecks)
         #expect((pacResp as? HTTPURLResponse)?.statusCode == 200)
         #expect(String(decoding: pac, as: UTF8.self).contains("FindProxyForURL"))
     }
+
+    /// Ham bir istek gönderip yanıtın ilk 4 KB'ını döndürür.
+    private func exchange(port: UInt16, _ raw: String) throws -> String {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw URLError(.cannotConnectToHost) }
+        defer { close(fd) }
+        var timeout = timeval(tv_sec: 3, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        guard connected == 0 else { throw URLError(.cannotConnectToHost) }
+        let request = Data(raw.utf8)
+        _ = request.withUnsafeBytes { write(fd, $0.baseAddress, request.count) }
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        let count = read(fd, &bytes, bytes.count)
+        return count > 0 ? String(decoding: bytes.prefix(count), as: UTF8.self) : ""
+    }
+
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: binary.path)))
+    func oversizedPortIsRejectedWithoutCrash() async throws {
+        let engine = EngineController(binaryURL: Self.binary)
+        try await engine.start(strategy: .tlsRecordSNI, provider: .cloudflare, includeIPv6: false)
+        defer { engine.stop() }
+        let reply = try exchange(port: engine.port, "GET http://127.0.0.1:70000/ HTTP/1.1\r\nHost: x\r\n\r\n")
+        #expect(reply.hasPrefix("HTTP/1.1 400"))
+        try await Task.sleep(nanoseconds: 200_000_000)
+        #expect(engine.isRunning)
+    }
+
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: binary.path)))
+    func encodedCRLFDoesNotInjectHeaders() async throws {
+        let engine = EngineController(binaryURL: Self.binary)
+        try await engine.start(strategy: .tlsRecordSNI, provider: .cloudflare, includeIPv6: false)
+        defer { engine.stop() }
+        let reply = try exchange(port: engine.port,
+            "GET http://discord.com/a%0d%0aSet-Cookie:%20pwn=1 HTTP/1.1\r\nHost: discord.com\r\n\r\n")
+        #expect(reply.hasPrefix("HTTP/1.1 301"))
+        #expect(!reply.contains("\r\nSet-Cookie"))
+        #expect(reply.contains("Location: https://discord.com/a%0d%0aSet-Cookie"))
+    }
+
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: binary.path)))
+    func nativeBridgeRefusesLocalTargets() async throws {
+        let bridge = EngineController(binaryURL: Self.binary)
+        try await bridge.start(strategy: .tlsRecordSNI, provider: .cloudflare, includeIPv6: false, robloxEnabled: true, nativeBridge: true)
+        defer { bridge.stop() }
+        for target in ["192.168.1.1:80", "127.0.0.1:443", "localhost:443", "[::1]:443", "169.254.169.254:80", "10.0.0.1:443"] {
+            let reply = try exchange(port: bridge.port, "CONNECT \(target) HTTP/1.1\r\n\r\n")
+            #expect(reply.hasPrefix("HTTP/1.1 403"), "\(target): \(reply.prefix(40))")
+        }
+    }
+
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: binary.path)))
+    func localResourcesRejectForeignHostHeader() async throws {
+        let engine = EngineController(binaryURL: Self.binary)
+        try await engine.start(strategy: .tlsRecordSNI, provider: .cloudflare, includeIPv6: false)
+        defer { engine.stop() }
+        let foreign = try exchange(port: engine.port, "GET /gecit.pac HTTP/1.1\r\nHost: attacker.example:\(engine.port)\r\n\r\n")
+        #expect(foreign.hasPrefix("HTTP/1.1 403"))
+        let local = try exchange(port: engine.port, "GET /gecit.pac HTTP/1.1\r\nHost: 127.0.0.1:\(engine.port)\r\n\r\n")
+        #expect(local.hasPrefix("HTTP/1.1 200"))
+    }
+
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: binary.path)))
+    func malformedConnectTargetsAreRejected() async throws {
+        let engine = EngineController(binaryURL: Self.binary)
+        try await engine.start(strategy: .tlsRecordSNI, provider: .cloudflare, includeIPv6: false)
+        defer { engine.stop() }
+        for target in ["[::1]x443", "evil.com#.discord.com:443", "a%0d.discord.com:443"] {
+            let reply = try exchange(port: engine.port, "CONNECT \(target) HTTP/1.1\r\n\r\n")
+            #expect(reply.hasPrefix("HTTP/1.1 400"), "\(target): \(reply.prefix(40))")
+        }
+    }
 }
 
 final class Flag: @unchecked Sendable {

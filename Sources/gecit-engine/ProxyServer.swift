@@ -46,6 +46,27 @@ final class ProxyServer {
     private var clientWatch: DispatchSourceProcess?
     private var nativeClientPID: Int32?
     private let queue = DispatchQueue(label: "gecit.listener")
+    /// Eşzamanlı oturum üst sınırı: dosya tanıtıcılarının tükenip yeni bağlantıların
+    /// reddedilmesini önler. Her oturum istemci + hedef olmak üzere iki tanıtıcı kullanır.
+    let maxSessions: Int = {
+        var l = rlimit()
+        guard getrlimit(RLIMIT_NOFILE, &l) == 0 else { return 100 }
+        // Dinleyici, DoH ve günlük için pay bırak; kalanın yarısı (istemci + hedef).
+        return max(16, min(1024, (Int(clamping: l.rlim_cur) - 64) / 2))
+    }()
+    private let sessionLock = NSLock()
+    private var sessionCount = 0
+
+    func reserveSession() -> Bool {
+        sessionLock.lock(); defer { sessionLock.unlock() }
+        guard sessionCount < maxSessions else { return false }
+        sessionCount += 1
+        return true
+    }
+
+    func releaseSession() {
+        sessionLock.lock(); sessionCount -= 1; sessionLock.unlock()
+    }
 
     init(config: EngineConfig) {
         self.config = config
@@ -75,6 +96,11 @@ final class ProxyServer {
     }
 
     private func accept(_ client: NWConnection) {
+        guard reserveSession() else {
+            stats.failure("eşzamanlı bağlantı sınırı aşıldı")
+            client.cancel()
+            return
+        }
         let session = ClientSession(client: client, server: self)
         session.start()
     }
@@ -117,7 +143,9 @@ final class ProxyServer {
         let watch = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
         watch.setEventHandler { [weak self] in
             guard let self, self.nativeClientPID == pid else { return }
-            if isRoblox { self.findRobloxSuccessor(excluding: pid, attempts: 5) }
+            // RobloxMenuBar, kapanan Player'ı birkaç saniye içinde aynı proxy ortamıyla yeniden
+            // açabiliyor; köprü bu ardılı ~6 sn boyunca bekler, yoksa ölü porta bağlanırdı.
+            if isRoblox { self.findRobloxSuccessor(excluding: pid, attempts: 20) }
             else { exit(0) }
         }
         watch.resume()
@@ -141,8 +169,19 @@ final class ProxyServer {
         } else { exit(0) }
     }
 
+    /// Uzunluk dışında, içerikten bağımsız sürede karşılaştırır.
+    static func constantTimeEqual(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        var diff: UInt8 = 0
+        for i in 0..<x.count { diff |= x[i] ^ y[i] }
+        return diff == 0
+    }
+
     func control(path: String, query: [String: String], token: String?) -> (Int, String, Data) {
-        guard token == config.token else { return (403, "text/plain", Data("forbidden\n".utf8)) }
+        guard let token, Self.constantTimeEqual(token, config.token) else {
+            return (403, "text/plain", Data("forbidden\n".utf8))
+        }
         switch path {
         case "/health":
             return (200, "application/json", stats.json(strategy: settings.strategy, provider: config.provider,
@@ -193,10 +232,19 @@ final class ClientSession {
     private let queue = DispatchQueue(label: "gecit.session")
     private var buffer = [UInt8]()
     private var upstream: NWConnection?
+    /// Kurulmakta olan hedef bağlantısı; istemci bu sırada koparsa finish() onu da iptal eder.
+    private var connecting: NWConnection?
+    /// Bir yön kapandıktan sonra diğer yönün kapanması için tanınan süre.
+    private static let halfCloseTimeout: DispatchTimeInterval = .seconds(60)
     private var closed = false
     private var halfClosed = 0
     private var connectionStrategy: Strategy = .tlsRecordSNI
     private static let maxHead = 16 * 1024
+    /// İstek başlığının tamamı bu süre içinde gelmezse bağlantı kapanır (slowloris).
+    private static let headTimeout: DispatchTimeInterval = .seconds(10)
+    private var headDone = false
+    private var flightPending = [UInt8]()
+    private var flightDone = false
 
     init(client: NWConnection, server: ProxyServer) {
         self.client = client
@@ -210,6 +258,9 @@ final class ClientSession {
             if case .cancelled = state { finish() }
         }
         client.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + Self.headTimeout) { [self] in
+            if !headDone && !closed { finish() }
+        }
         readHead()
     }
 
@@ -218,13 +269,18 @@ final class ClientSession {
         closed = true
         client.cancel()
         upstream?.cancel()
+        connecting?.cancel()
+        connecting = nil
         server.engineStats.closed()
+        server.releaseSession()
     }
 
     private func readHead() {
         client.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [self] data, _, done, error in
+            if closed { return }
             if let data { buffer += data }
             if let end = headEnd() {
+                headDone = true
                 handle(head: Array(buffer[..<end]), rest: Array(buffer[(end + 4)...]))
             } else if done || error != nil || buffer.count > Self.maxHead {
                 finish()
@@ -262,12 +318,17 @@ final class ClientSession {
         }
 
         if method == "CONNECT" {
-            guard let (host, port) = splitHostPort(target, defaultPort: 443) else { return respond(400, "text/plain", Data()) }
+            guard let (host, port) = splitHostPort(target, defaultPort: 443),
+                  AddressPolicy.isValidHostSyntax(host) else { return respond(400, "text/plain", Data()) }
             return tunnel(host: host, port: port, initial: rest, connectReply: true)
         }
 
         if target.hasPrefix("/") {
             // Local resource: PAC (public) or control endpoints (token required).
+            // DNS rebinding: başka bir ad üzerinden gelen tarayıcı isteklerine yanıt verme.
+            if let h = headers["host"], !isLoopbackHostHeader(h) {
+                return respond(403, "text/plain", Data())
+            }
             let comps = URLComponents(string: "http://x" + target)
             let path = comps?.path ?? target
             if method == "GET", path == Gecit.pacPath {
@@ -280,11 +341,20 @@ final class ClientSession {
         }
 
         // Absolute-form plain HTTP request for a supported service.
-        guard let url = URL(string: target), url.scheme?.lowercased() == "http", let host = url.host else {
+        // Yol ve sorgu yüzde kodlu biçimde kalır: %0d%0a gibi diziler çözülüp yanıt ya da
+        // hedef başlığına CR/LF olarak eklenemez.
+        guard let url = URLComponents(string: target), url.scheme?.lowercased() == "http",
+              let rawHost = url.percentEncodedHost, !rawHost.isEmpty,
+              let port = UInt16(exactly: url.port ?? 80) else {
             return respond(400, "text/plain", Data())
         }
-        var originForm = url.path.isEmpty ? "/" : url.path
-        if let q = url.query { originForm += "?" + q }
+        let host = rawHost.hasPrefix("[") && rawHost.hasSuffix("]") ? String(rawHost.dropFirst().dropLast()) : rawHost
+        guard AddressPolicy.isValidHostSyntax(host) else { return respond(400, "text/plain", Data()) }
+        var originForm = url.percentEncodedPath.isEmpty ? "/" : url.percentEncodedPath
+        if let q = url.percentEncodedQuery { originForm += "?" + q }
+        guard !originForm.utf8.contains(where: { $0 < 0x21 || $0 == 0x7F }) else {
+            return respond(400, "text/plain", Data())
+        }
         if server.route(host) == .protected {
             // Redirect supported plaintext requests locally so their Host headers do
             // not travel over the filtered path.
@@ -298,7 +368,12 @@ final class ClientSession {
             rewritten += line + "\r\n"
         }
         rewritten += "\r\n"
-        tunnel(host: host, port: UInt16(url.port ?? 80), initial: Array(rewritten.utf8) + rest, connectReply: false)
+        tunnel(host: host, port: port, initial: Array(rewritten.utf8) + rest, connectReply: false)
+    }
+
+    private func isLoopbackHostHeader(_ value: String) -> Bool {
+        let p = server.engineConfig.port
+        return ["127.0.0.1", "127.0.0.1:\(p)", "localhost", "localhost:\(p)"].contains(value.lowercased())
     }
 
     private func splitHostPort(_ s: String, defaultPort: UInt16) -> (String, UInt16)? {
@@ -306,7 +381,10 @@ final class ClientSession {
             guard let close = s.firstIndex(of: "]") else { return nil }
             let host = String(s[s.index(after: s.startIndex)..<close])
             let rest = s[s.index(after: close)...]
-            let port = rest.hasPrefix(":") ? UInt16(rest.dropFirst()) : defaultPort
+            let port: UInt16?
+            if rest.isEmpty { port = defaultPort }
+            else if rest.hasPrefix(":") { port = UInt16(rest.dropFirst()) }
+            else { return nil }
             return port.map { (host, $0) }
         }
         let parts = s.split(separator: ":")
@@ -328,6 +406,11 @@ final class ClientSession {
         guard port == 443 || port == 80 || server.engineConfig.allowAnyHost else {
             return respond(403, "text/plain", Data())
         }
+        let allowAny = server.engineConfig.allowAnyHost
+        guard allowAny || (!AddressPolicy.isNonPublicAddress(host) && !AddressPolicy.isLoopbackName(host)) else {
+            server.engineStats.failure("yerel ağ hedefi reddedildi")
+            return respond(403, "text/plain", Data())
+        }
         if server.engineConfig.nativeBridge { server.engineStats.nativeRequest(stage: .forHost(host)) }
         Task {
             do {
@@ -335,7 +418,9 @@ final class ClientSession {
                 if IPv4Address(host) != nil || IPv6Address(host) != nil {
                     addrs = [host]
                 } else if isSupported || route == .encryptedDNS || server.engineConfig.allowAnyHost {
-                    addrs = try await server.dns.resolve(host)
+                    let resolved = try await server.dns.resolve(host)
+                    // Genel bir ad yerel ağa çözülürse (DNS rebinding) aktarım yapılmaz.
+                    addrs = allowAny ? resolved : resolved.filter { !AddressPolicy.isNonPublicAddress($0) }
                 } else {
                     // Local names, or all native requests after Stop, use ordinary DNS.
                     addrs = [host]
@@ -363,15 +448,19 @@ final class ClientSession {
         params.preferNoProxies = true
         let conn = NWConnection(host: NWEndpoint.Host(addrs[index]), port: NWEndpoint.Port(rawValue: port)!, using: params)
         var settled = false
+        connecting = conn
         conn.stateUpdateHandler = { [self] state in
             switch state {
             case .ready where !settled:
                 settled = true
+                connecting = nil
+                guard !closed else { conn.cancel(); return }
                 upstream = conn
                 established(isSupported: isSupported, initial: initial, connectReply: connectReply)
             case .failed, .waiting:
                 if !settled {
                     settled = true
+                    if connecting === conn { connecting = nil }
                     conn.cancel()
                     connect(addrs, index: index + 1, port: port, host: host, isSupported: isSupported, initial: initial, connectReply: connectReply)
                 } else if case .failed = state {
@@ -390,7 +479,7 @@ final class ClientSession {
         let begin = { [self] in
             pump(from: upstream!, to: client, count: server.engineStats.down)
             if isSupported && connectReply {
-                firstFlight(pending: initial, deadline: .now() + 2)
+                startFirstFlight(initial)
             } else {
                 if !initial.isEmpty { send(initial, to: upstream!) }
                 pump(from: client, to: upstream!, count: server.engineStats.up)
@@ -406,29 +495,60 @@ final class ClientSession {
     }
 
     /// Collects the complete first TLS record, applies the strategy once, then gets out of the way.
-    private func firstFlight(pending: [UInt8], deadline: DispatchTime) {
-        switch TLSClientHello.inspect(pending) {
+    /// İlk kayıt 2 saniyede tamamlanmazsa zamanlayıcı bekleyen veriyi olduğu gibi iletir;
+    /// süre yalnızca yeni veri geldiğinde değil, gerçekten dolduğunda işler.
+    private func startFirstFlight(_ initial: [UInt8]) {
+        flightPending = initial
+        queue.asyncAfter(deadline: .now() + 2) { [self] in
+            guard !flightDone, !closed, let upstream else { return }
+            flightDone = true
+            if !flightPending.isEmpty { send(flightPending, to: upstream) }
+            flightPending = []
+            // Bekleyen client.receive, geri çağrısında normal aktarıma devam eder.
+        }
+        continueFirstFlight()
+    }
+
+    private func continueFirstFlight() {
+        guard let upstream else { return }
+        switch TLSClientHello.inspect(flightPending) {
         case .complete(let length):
-            let record = Array(pending[..<length])
-            let tail = Array(pending[length...])
+            flightDone = true
+            let record = Array(flightPending[..<length])
+            let tail = Array(flightPending[length...])
+            flightPending = []
             sendDesynced(record: record, tail: tail)
             return
         case .notTLS:
-            if !pending.isEmpty { send(pending, to: upstream!) }
-            pump(from: client, to: upstream!, count: server.engineStats.up)
+            flightDone = true
+            if !flightPending.isEmpty { send(flightPending, to: upstream) }
+            flightPending = []
+            pump(from: client, to: upstream, count: server.engineStats.up)
             return
         case .needMore:
-            if DispatchTime.now() > deadline {
-                if !pending.isEmpty { send(pending, to: upstream!) }
-                pump(from: client, to: upstream!, count: server.engineStats.up)
-                return
-            }
+            break
         }
         client.receive(minimumIncompleteLength: 1, maximumLength: 32 * 1024) { [self] data, _, done, error in
+            if closed { return }
+            if flightDone {
+                // Süre doldu: bu okuma artık sıradan aktarımın parçası.
+                if let data, !data.isEmpty {
+                    server.engineStats.up(data.count)
+                    upstream.send(content: data, completion: .contentProcessed { [self] err in
+                        if err != nil { return finish() }
+                        if done { halfClose(upstream) } else { pump(from: client, to: upstream, count: server.engineStats.up) }
+                    })
+                } else if done || error != nil {
+                    halfClose(upstream)
+                } else {
+                    pump(from: client, to: upstream, count: server.engineStats.up)
+                }
+                return
+            }
             if let error { Log.info("istemci: \(error)"); return finish() }
-            let next = pending + (data.map(Array.init) ?? [])
             if done && data == nil { return finish() }
-            firstFlight(pending: next, deadline: deadline)
+            flightPending += data.map(Array.init) ?? []
+            continueFirstFlight()
         }
     }
 
@@ -486,5 +606,10 @@ final class ClientSession {
         dst.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in })
         halfClosed += 1
         if halfClosed >= 2 { finish() }
+        else if halfClosed == 1 {
+            queue.asyncAfter(deadline: .now() + Self.halfCloseTimeout) { [self] in
+                if !closed && halfClosed < 2 { finish() }
+            }
+        }
     }
 }

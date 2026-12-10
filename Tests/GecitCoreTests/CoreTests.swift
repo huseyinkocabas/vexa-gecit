@@ -260,3 +260,35 @@ extension Array where Element == UInt8 {
         #expect(NSDictionary(dictionary: restored).isEqual(to: original))
     }
 }
+
+// MARK: Adres kuralları
+
+struct AddressPolicyTests {
+    @Test func nonPublicAddressesAreRecognized() {
+        for a in ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254",
+                  "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "::1", "::", "fe80::1", "fd00::1",
+                  "ff02::1", "::ffff:192.168.1.1", "::ffff:127.0.0.1"] {
+            #expect(AddressPolicy.isNonPublicAddress(a), "\(a)")
+        }
+        for a in ["1.1.1.1", "162.159.135.232", "172.32.0.1", "195.175.254.2", "2606:4700::6810:84e5", "discord.com"] {
+            #expect(!AddressPolicy.isNonPublicAddress(a), "\(a)")
+        }
+    }
+
+    @Test func hostSyntax() {
+        for h in ["discord.com", "gateway-us-east1-b.discord.gg", "::1", "a_b.example"] {
+            #expect(AddressPolicy.isValidHostSyntax(h), "\(h)")
+        }
+        for h in ["", "evil.com#.discord.com", "a b.com", "a\r\nb.com", "a\u{0}.discord.com", "x@discord.com",
+                  "a/b.com", String(repeating: "a", count: 254)] {
+            #expect(!AddressPolicy.isValidHostSyntax(h), "\(h.debugDescription)")
+        }
+    }
+
+    @Test func loopbackNames() {
+        #expect(AddressPolicy.isLoopbackName("localhost"))
+        #expect(AddressPolicy.isLoopbackName("LOCALHOST."))
+        #expect(AddressPolicy.isLoopbackName("x.localhost"))
+        #expect(!AddressPolicy.isLoopbackName("localhost.example.com"))
+    }
+}

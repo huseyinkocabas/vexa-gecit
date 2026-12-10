@@ -143,6 +143,13 @@ public final class EngineController: @unchecked Sendable {
         try Task.checkCancellation()
     }
 
+    /// Çalışan motorun PID'i; yoksa nil.
+    public var processIdentifier: Int32? {
+        lock.lock(); defer { lock.unlock() }
+        guard let p = process, p.isRunning else { return nil }
+        return p.processIdentifier
+    }
+
     public var lastLog: String {
         lock.lock(); defer { lock.unlock() }
         return stderrTail.trimmingCharacters(in: .whitespacesAndNewlines)

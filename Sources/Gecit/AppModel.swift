@@ -29,6 +29,7 @@ final class AppModel: ObservableObject {
     private let engine: EngineController
     let nativeRoblox: RobloxNativeController
     private let helperBinary: URL
+    private let engineBinary: URL
     private var network = NetworkIdentity.current()
     private var pathMonitor: NWPathMonitor?
     private var timers: [Timer] = []
@@ -38,7 +39,8 @@ final class AppModel: ObservableObject {
 
     init() {
         let dir = Bundle.main.executableURL!.deletingLastPathComponent()
-        engine = EngineController(binaryURL: dir.appendingPathComponent("gecit-engine"))
+        engineBinary = dir.appendingPathComponent("gecit-engine")
+        engine = EngineController(binaryURL: engineBinary)
         let bridgeBinary = dir.appendingPathComponent("gecit-roblox-bridge")
         nativeRoblox = RobloxNativeController(engineBinary: FileManager.default.isExecutableFile(atPath: bridgeBinary.path) ? bridgeBinary : dir.appendingPathComponent("gecit-engine"))
         helperBinary = dir.appendingPathComponent("gecit-helper")
@@ -236,7 +238,8 @@ final class AppModel: ObservableObject {
         stopTimers()
         let nativeRestored = await nativeRoblox.disable()
         let response = try? await runBlocking { [helper] in try helper.send(HelperRequest(op: .disable)) }
-        let restored = response != nil || (!helperInstalled && !Self.systemPACIsOurs())
+        // Yardımcıya ulaşılamasa bile sistemde Geçit'e ait PAC kalmadıysa geri alınacak bir şey yoktur.
+        let restored = response != nil || !Self.systemPACIsOurs()
         if !restored {
             note = "Sistem proxy ayarı geri alınamadı. 'Ağ ayarlarını onar' düğmesini kullanın."
         }
@@ -373,12 +376,26 @@ final class AppModel: ObservableObject {
         return on && Gecit.isOwnedPACURL(dict[kCFNetworkProxiesProxyAutoConfigURLString as String] as? String)
     }
 
+    /// Yalnızca bu paketteki motor ikilisinden başlamış, sahipsiz kalmış süreçleri durdurur.
+    /// Aynı adı taşıyan başka süreçlere (geliştirme sürümleri, Roblox köprüsü) dokunmaz.
     private func killStrayEngines() {
         let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+        let out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
         p.arguments = ["-U", String(getuid()), "-x", "gecit-engine"]
-        try? p.run()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return }
+        let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         p.waitUntilExit()
+        let ownPath = engineBinary.resolvingSymlinksInPath().path
+        let running = engine.processIdentifier
+        for pid in text.split(whereSeparator: \.isNewline).compactMap({ Int32($0) }) where pid != running {
+            var buf = [CChar](repeating: 0, count: 4096)
+            guard proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 else { continue }
+            let path = URL(fileURLWithPath: String(cString: buf)).resolvingSymlinksInPath().path
+            if path == ownPath { kill(pid, SIGTERM) }
+        }
     }
 
     private func recoverLeftovers() async {
@@ -486,8 +503,17 @@ final class AppModel: ObservableObject {
         let changed = now != network
         if !changed && reason == "ağ değişimi" { return }
         network = now
-        await engine.flushDNS()
-        await verify()
+        // Doğrulama ve başarısızlıkta yapılan teardown, operation üzerinden yürür; böylece
+        // bu sırada basılan Başlat yeni motoru eski teardown'a öldürtmez.
+        guard operation == nil else { return }
+        let check = Task { [weak self] in
+            guard let self else { return }
+            await self.engine.flushDNS()
+            await self.verify()
+        }
+        operation = check
+        await check.value
+        operation = nil
         if changed, autoProfile, state != .verified, state.isActive {
             note = "Ağ değişti (\(reason)); profiller yeniden deneniyor."
             retryProfiles()

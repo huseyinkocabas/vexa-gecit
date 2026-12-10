@@ -104,9 +104,19 @@ public enum HelperInstaller {
         throw Failure.script("Yardımcı kuruldu ama yanıt vermedi.")
     }
 
+    static func systemPACIsOwned() -> Bool {
+        guard let dict = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else { return false }
+        let on = (dict[kCFNetworkProxiesProxyAutoConfigEnable as String] as? NSNumber)?.boolValue ?? false
+        return on && Gecit.isOwnedPACURL(dict[kCFNetworkProxiesProxyAutoConfigURLString as String] as? String)
+    }
+
     public static func uninstall() throws {
-        // Revert first, while the helper still runs.
-        _ = try? HelperClient().send(HelperRequest(op: .repair))
+        // Revert first, while the helper still runs. Geri alma başarısızsa ve sistem hâlâ
+        // Geçit'in PAC'ini gösteriyorsa kaldırma durur; yoksa journal ve özgün ayar kaybolur.
+        let reverted = (try? HelperClient().send(HelperRequest(op: .repair)))?.ok == true
+        if !reverted && systemPACIsOwned() {
+            throw Failure.script("Ağ ayarları geri alınamadı; yardımcı kaldırılmadı. Önce 'Ağ ayarlarını onar'ı deneyin.")
+        }
         try runPrivileged(uninstallCommands(), prompt: "Geçit yardımcı servisini kaldırmak için onay gerekiyor.")
     }
 }

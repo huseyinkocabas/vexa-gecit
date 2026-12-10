@@ -58,6 +58,10 @@ actor DoHResolver {
         }
         let ttl = TimeInterval(min(max(answers.map(\.ttl).min() ?? 60, 30), 1800))
         let addrs = answers.map(\.address)
+        // Süresi dolan kayıtlar silinir; native köprüde her genel ad buradan geçtiği için
+        // önbellek uzun oturumda sınırsız büyümesin.
+        if cache.count >= 512 { let now = Date(); cache = cache.filter { $0.value.expires > now } }
+        if cache.count >= 2048 { cache.removeAll() }
         cache[host] = Entry(addresses: addrs, expires: Date().addingTimeInterval(ttl))
         stats.dnsResolved()
         return addrs

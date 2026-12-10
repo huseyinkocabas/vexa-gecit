@@ -7,6 +7,17 @@ import GecitCore
 setvbuf(stdout, nil, _IOLBF, 0)
 signal(SIGPIPE, SIG_IGN)
 
+// Uygulamadan başlatılan süreçler launchd'nin 256 dosya tanıtıcısı sınırını devralır; bu
+// ~120 tünelde yeni bağlantıları sessizce düşürür. Yumuşak sınırı makul bir değere çıkar.
+var fileLimit = rlimit()
+if getrlimit(RLIMIT_NOFILE, &fileLimit) == 0 {
+    let wanted = min(fileLimit.rlim_max, 8192)
+    if fileLimit.rlim_cur < wanted {
+        fileLimit.rlim_cur = wanted
+        _ = setrlimit(RLIMIT_NOFILE, &fileLimit)
+    }
+}
+
 func usage() -> Never {
     print("""
     Kullanım: gecit-engine [--port N] [--strategy \(Strategy.allCases.map(\.rawValue).joined(separator: "|"))]
