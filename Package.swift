@@ -14,7 +14,7 @@ let package = Package(
         .target(name: "GecitCore"),
         .target(name: "GecitAppCore", dependencies: ["GecitCore"]),
         .executableTarget(name: "gecit-engine", dependencies: ["GecitCore"]),
-        .executableTarget(name: "gecit-helper", dependencies: ["GecitCore"], linkerSettings: [.linkedFramework("SystemConfiguration")]),
+        .executableTarget(name: "gecit-helper", dependencies: ["GecitCore"], linkerSettings: [.linkedFramework("SystemConfiguration"), .linkedFramework("Security")]),
         .executableTarget(name: "Gecit", dependencies: ["GecitAppCore", "GecitCore"]),
         .executableTarget(name: "gecit-probe", dependencies: ["GecitAppCore", "GecitCore"],
                           path: "Tools/Diagnostics", exclude: ["gateway_probe.py", "split_probe.py"]),

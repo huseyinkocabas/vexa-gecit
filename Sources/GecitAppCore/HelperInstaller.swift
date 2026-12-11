@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import GecitCore
 
 /// Installs/removes the root helper with one administrator prompt (via the standard
@@ -24,7 +25,7 @@ public enum HelperInstaller {
         "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
-    public static func launchdPlist(uid: uid_t) -> String {
+    public static func launchdPlist(uid: uid_t, clientCDHash: String) -> String {
         """
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -36,6 +37,8 @@ public enum HelperInstaller {
                 <string>\(Gecit.Helper.installPath)</string>
                 <string>--uid</string>
                 <string>\(uid)</string>
+                <string>--client-cdhash</string>
+                <string>\(clientCDHash)</string>
             </array>
             <key>RunAtLoad</key><true/>
             <key>KeepAlive</key><true/>
@@ -46,19 +49,33 @@ public enum HelperInstaller {
         """
     }
 
-    /// Shell commands run as root. Copies the helper out of the (user-writable) bundle into a
-    /// root-owned location so it cannot be swapped afterwards.
-    public static func installCommands(helperSource: String, plistSource: String) -> String {
+    /// Root olarak çalışan komutlar.
+    /// - Yardımcı ikilisi önce root'a ait geçici klasöre kopyalanır ve cdhash'i, uygulamanın
+    ///   onay penceresinden önce ölçtüğü değerle karşılaştırılır; arada değiştirilmişse kurulum durur.
+    /// - plist kullanıcının yazabildiği bir dosyadan okunmaz, betiğin içinde üretilir.
+    public static func installCommands(helperSource: String, expectedHelperCDHash: String, plist: String) -> String {
         let h = Gecit.Helper.self
         return [
             "set -e",
+            "umask 022",
+            "T=$(/usr/bin/mktemp -d /private/tmp/gecit-install.XXXXXX)",
+            "trap '/bin/rm -rf \"$T\"' EXIT",
+            "/usr/bin/install -o root -g wheel -m 0755 \(shellQuote(helperSource)) \"$T/helper\"",
+            "/usr/bin/codesign --verify --strict \"$T/helper\"",
+            "H=$(/usr/bin/codesign -d --verbose=3 \"$T/helper\" 2>&1 | /usr/bin/sed -n 's/^CDHash=//p')",
+            "if [ \"$H\" != \(shellQuote(expectedHelperCDHash)) ]; then echo 'Yardımcı imzası beklenenle eşleşmiyor; kurulum durduruldu.' >&2; exit 1; fi",
+            "/usr/bin/printf '%s' \(shellQuote(plist)) > \"$T/helper.plist\"",
+            "/usr/bin/plutil -lint \"$T/helper.plist\" >/dev/null",
             "/bin/launchctl bootout system/\(h.label) 2>/dev/null || true",
             "/bin/mkdir -p /Library/PrivilegedHelperTools",
-            "/usr/bin/install -o root -g wheel -m 0755 \(shellQuote(helperSource)) \(shellQuote(h.installPath))",
-            "/usr/bin/install -o root -g wheel -m 0644 \(shellQuote(plistSource)) \(shellQuote(h.plistPath))",
+            "/usr/bin/install -o root -g wheel -m 0755 \"$T/helper\" \(shellQuote(h.installPath))",
+            "/usr/bin/install -o root -g wheel -m 0644 \"$T/helper.plist\" \(shellQuote(h.plistPath))",
             "/bin/launchctl bootstrap system \(shellQuote(h.plistPath))",
         ].joined(separator: "; ")
     }
+
+    public static func cdhash(path: URL) -> String? { CodeIdentity.cdhash(path: path) }
+    public static func selfCDHash() -> String? { CodeIdentity.selfCDHash() }
 
     public static func uninstallCommands() -> String {
         let h = Gecit.Helper.self
@@ -87,13 +104,15 @@ public enum HelperInstaller {
     }
 
     public static func install(helperBinary: URL) throws {
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("gecit-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tmp) }
-        let plist = tmp.appendingPathComponent("helper.plist")
-        try launchdPlist(uid: getuid()).write(to: plist, atomically: true, encoding: .utf8)
+        guard let appHash = selfCDHash(), appHash.count == 40 else {
+            throw Failure.script("Uygulamanın imzası okunamadı; yardımcı yalnızca imzalı Geçit'e bağlanır.")
+        }
+        guard let helperHash = cdhash(path: helperBinary), helperHash.count == 40 else {
+            throw Failure.script("Yardımcı ikilisinin imzası okunamadı.")
+        }
         try runPrivileged(
-            installCommands(helperSource: helperBinary.path, plistSource: plist.path),
+            installCommands(helperSource: helperBinary.path, expectedHelperCDHash: helperHash,
+                            plist: launchdPlist(uid: getuid(), clientCDHash: appHash)),
             prompt: "Geçit, Discord trafiğini yönlendirmek için küçük bir yardımcı servis kuracak. Bu yalnızca bir kez istenir."
         )
         // launchd starts it asynchronously; wait briefly for the socket.

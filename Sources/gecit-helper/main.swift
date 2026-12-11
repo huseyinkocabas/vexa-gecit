@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import GecitCore
 
 // gecit-helper: tiny root LaunchDaemon. Its only job is turning the system PAC setting
@@ -16,18 +17,40 @@ func log(_ s: String) {
 }
 
 var allowedUID: uid_t?
+var clientCDHash: String?
 var argv = CommandLine.arguments.dropFirst().makeIterator()
 while let a = argv.next() {
     if a == "--uid", let v = argv.next().flatMap(UInt32.init) { allowedUID = v }
+    if a == "--client-cdhash", let v = argv.next() { clientCDHash = v.lowercased() }
 }
 guard getuid() == 0 else { log("root olarak çalışmalı"); exit(1) }
 guard let allowedUID else { log("--uid gerekli"); exit(1) }
+guard let clientCDHash, clientCDHash.count == 40 else { log("--client-cdhash gerekli"); exit(1) }
+
+/// İstemcinin çalışan kodunu, kurulumda sabitlenen Geçit uygulamasının cdhash'iyle
+/// karşılaştırır. Aynı kullanıcının başka bir programı sistem PAC'ini değiştiremez.
+/// Uygulama hardened runtime ile imzalandığı için içine kütüphane enjekte edilemez.
+func peerIsPinnedApp(_ fd: Int32) -> Bool {
+    CodeIdentity.peerCDHash(socket: fd) == clientCDHash
+}
+
+/// Reddedilen bağlantı günlüğü en fazla 10 saniyede bir satır yazar (disk doldurma).
+var lastRejectLog = Date.distantPast
+let rejectLogLock = NSLock()
+func logRejected(_ why: String) {
+    rejectLogLock.lock(); defer { rejectLogLock.unlock() }
+    guard Date().timeIntervalSince(lastRejectLog) > 10 else { return }
+    lastRejectLog = Date()
+    log("yetkisiz bağlantı reddedildi: \(why)")
+}
 
 /// All state changes go through this serial queue.
 final class Controller: @unchecked Sendable {
     let queue = DispatchQueue(label: "gecit.helper")
     private var snapshots: [String: ServiceSnapshot] = [:]
-    private var leaseHolder: Int32?   // client fd that enabled the PAC
+    /// PAC'i açan bağlantının kimliği. fd numarası yeniden kullanılabildiği için artan
+    /// bir bağlantı numarası tutulur.
+    private var leaseHolder: UInt64?
 
     init() {
         loadState()
@@ -69,7 +92,7 @@ final class Controller: @unchecked Sendable {
         }
     }
 
-    func enable(port: UInt16?, fd: Int32) -> HelperResponse {
+    func enable(port: UInt16?, connection: UInt64) -> HelperResponse {
         guard let port, Gecit.allowedPorts.contains(port) else {
             return HelperResponse(ok: false, error: "izin verilmeyen port")
         }
@@ -78,7 +101,7 @@ final class Controller: @unchecked Sendable {
                 snapshots = journal
                 try saveState()
             }
-            leaseHolder = fd
+            leaseHolder = connection
             log("PAC etkin: \(list.map(\.name).joined(separator: ", "))")
             return HelperResponse(ok: true, pacActive: !list.isEmpty, services: list.map(\.name))
         } catch {
@@ -104,16 +127,18 @@ final class Controller: @unchecked Sendable {
         }
     }
 
-    func clientGone(fd: Int32) {
-        guard leaseHolder == fd else { return }
+    func clientGone(connection: UInt64) {
+        guard leaseHolder == connection else { return }
+        // Geri alma başarısız olsa da kira biter; journal kalır ve sonraki onarım/açılış dener.
+        leaseHolder = nil
         log("uygulama bağlantısı koptu; ayar geri alınıyor")
         disable()
     }
 
-    func handle(_ req: HelperRequest, fd: Int32) -> HelperResponse {
+    func handle(_ req: HelperRequest, connection: UInt64) -> HelperResponse {
         switch req.op {
         case .hello, .status: status()
-        case .enable: enable(port: req.port, fd: fd)
+        case .enable: enable(port: req.port, connection: connection)
         case .disable, .repair: disable()
         }
     }
@@ -134,18 +159,19 @@ withUnsafeMutableBytes(of: &addr.sun_path) { raw in
 }
 let bound = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listenFD, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
 guard bound == 0 else { log("bind: \(errno)"); exit(1) }
-// World-connectable, but every connection is checked with getpeereid below.
+// World-connectable, but every connection is checked (uid + pinned code signature) in accept.
 chmod(Gecit.Helper.socketPath, 0o666)
 guard listen(listenFD, 8) == 0 else { log("listen: \(errno)"); exit(1) }
 log("hazır (sürüm \(Gecit.Helper.version), izinli uid \(allowedUID))")
 
-func serve(_ fd: Int32) {
-    var uid: uid_t = 0, gid: gid_t = 0
-    guard getpeereid(fd, &uid, &gid) == 0, uid == allowedUID || uid == 0 else {
-        log("yetkisiz bağlantı reddedildi (uid \(uid))")
-        close(fd)
-        return
-    }
+func rejectAndClose(_ fd: Int32) {
+    let out = Data("{\"ok\":false,\"error\":\"yetkisiz istemci\"}\n".utf8)
+    let count = out.count
+    _ = out.withUnsafeBytes { write(fd, $0.baseAddress, count) }
+    close(fd)
+}
+
+func serve(_ fd: Int32, connection: UInt64) {
     var pending = Data()
     var buf = [UInt8](repeating: 0, count: 4096)
     while true {
@@ -158,7 +184,7 @@ func serve(_ fd: Int32) {
             pending.removeSubrange(pending.startIndex...nl)
             let response: HelperResponse
             if let req = try? JSONDecoder().decode(HelperRequest.self, from: line) {
-                response = controller.queue.sync { controller.handle(req, fd: fd) }
+                response = controller.queue.sync { controller.handle(req, connection: connection) }
             } else {
                 response = HelperResponse(ok: false, error: "geçersiz istek")
             }
@@ -167,14 +193,29 @@ func serve(_ fd: Int32) {
             _ = out.withUnsafeBytes { write(fd, $0.baseAddress, out.count) }
         }
     }
-    controller.queue.sync { controller.clientGone(fd: fd) }
+    controller.queue.sync { controller.clientGone(connection: connection) }
     close(fd)
 }
 
+var nextConnection: UInt64 = 0
 while true {
     let fd = accept(listenFD, nil, nil)
     if fd < 0 { if errno == EINTR { continue }; log("accept: \(errno)"); continue }
     var one: Int32 = 1
     setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
-    Thread.detachNewThread { serve(fd) }
+    // Kimlik, iş parçacığı açılmadan önce denetlenir.
+    var uid: uid_t = 0, gid: gid_t = 0
+    guard getpeereid(fd, &uid, &gid) == 0, uid == allowedUID || uid == 0 else {
+        logRejected("uid \(uid)")
+        close(fd)
+        continue
+    }
+    if uid != 0 && !peerIsPinnedApp(fd) {
+        logRejected("imza eşleşmedi (uid \(uid))")
+        rejectAndClose(fd)
+        continue
+    }
+    nextConnection += 1
+    let connection = nextConnection
+    Thread.detachNewThread { serve(fd, connection: connection) }
 }

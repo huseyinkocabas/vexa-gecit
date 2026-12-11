@@ -186,11 +186,17 @@ let allDiscord = Set(CheckID.discordChecks)
 
 @Suite struct HelperInstallerTests {
     @Test func quotesPathsWithSpacesAndQuotes() {
-        let cmd = HelperInstaller.installCommands(helperSource: "/Users/x/Uygulama Çalışmaları/it's/gecit-helper", plistSource: "/tmp/a b.plist")
+        let plist = HelperInstaller.launchdPlist(uid: 501, clientCDHash: String(repeating: "a", count: 40))
+        let cmd = HelperInstaller.installCommands(helperSource: "/Users/x/Uygulama Çalışmaları/it's/gecit-helper",
+                                                  expectedHelperCDHash: String(repeating: "b", count: 40), plist: plist)
         #expect(cmd.contains("'/Users/x/Uygulama Çalışmaları/it'\\''s/gecit-helper'"))
-        #expect(cmd.contains("'/tmp/a b.plist'"))
         #expect(cmd.hasPrefix("set -e"))
         #expect(cmd.contains("-o root -g wheel"))
+        // plist kullanıcı dosyasından okunmaz; cdhash denetimi kurulumdan önce gelir.
+        #expect(!cmd.contains("TMPDIR"))
+        let check = cmd.range(of: "CDHash=")!.lowerBound
+        let install = cmd.range(of: "-m 0755 \"$T/helper\" ")!.lowerBound
+        #expect(check < install)
     }
 
     @Test func appleScriptQuoting() {
@@ -198,8 +204,9 @@ let allDiscord = Set(CheckID.discordChecks)
     }
 
     @Test func plistNamesUIDAndFixedPath() throws {
-        let plist = HelperInstaller.launchdPlist(uid: 501)
+        let plist = HelperInstaller.launchdPlist(uid: 501, clientCDHash: String(repeating: "c", count: 40))
         #expect(plist.contains("<string>501</string>"))
+        #expect(plist.contains("<string>--client-cdhash</string>"))
         #expect(plist.contains(Gecit.Helper.installPath))
         let parsed = try PropertyListSerialization.propertyList(from: Data(plist.utf8), format: nil) as? [String: Any]
         #expect(parsed?["Label"] as? String == Gecit.Helper.label)
@@ -483,4 +490,45 @@ final class Flag: @unchecked Sendable {
     private var v = false
     func set() { lock.withLock { v = true } }
     var value: Bool { lock.withLock { v } }
+}
+
+/// Yardımcının istemci doğrulaması ve kurulum betiği, root gerektirmeden sınanır.
+@Suite struct HelperIdentityTests {
+    @Test func peerCDHashMatchesOwnSignature() throws {
+        var fds: [Int32] = [0, 0]
+        #expect(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
+        defer { close(fds[0]); close(fds[1]) }
+        let own = try #require(CodeIdentity.selfCDHash())
+        #expect(own.count == 40)
+        // Karşı uç bu test süreci: cdhash'i kendi imzamızla aynı olmalı.
+        #expect(CodeIdentity.peerCDHash(socket: fds[0]) == own)
+        #expect(CodeIdentity.peerCDHash(socket: -1) == nil)
+    }
+
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: EngineProcessTests.binary.path)))
+    func fileCDHashAgreesWithCodesignTool() throws {
+        // Kurulum betiği codesign çıktısını kullanır; uygulama Security API'sini. İkisi aynı olmalı.
+        let binary = EngineProcessTests.binary
+        let p = Process()
+        let out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "/usr/bin/codesign -d --verbose=3 \"$1\" 2>&1 | /usr/bin/sed -n 's/^CDHash=//p'", "sh", binary.path]
+        p.standardOutput = out
+        try p.run(); p.waitUntilExit()
+        let shell = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(!shell.isEmpty)
+        #expect(HelperInstaller.cdhash(path: binary) == shell)
+    }
+
+    @Test func installScriptIsValidShell() throws {
+        let plist = HelperInstaller.launchdPlist(uid: 501, clientCDHash: String(repeating: "a", count: 40))
+        let cmd = HelperInstaller.installCommands(helperSource: "/x/it's here/gecit-helper",
+                                                  expectedHelperCDHash: String(repeating: "b", count: 40), plist: plist)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-n", "-c", cmd]
+        try p.run(); p.waitUntilExit()
+        #expect(p.terminationStatus == 0)
+    }
 }

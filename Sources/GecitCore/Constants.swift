@@ -25,7 +25,7 @@ public enum Gecit {
 
     public enum Helper {
         /// Bump whenever the helper binary or protocol changes; the app reinstalls on mismatch.
-        public static let version = "2"
+        public static let version = "3"
         public static let label = "com.huseyinkocabas.gecit.helper"
         public static let installPath = "/Library/PrivilegedHelperTools/com.huseyinkocabas.gecit.helper"
         public static let plistPath = "/Library/LaunchDaemons/com.huseyinkocabas.gecit.helper.plist"
