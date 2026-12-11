@@ -16,12 +16,19 @@ public enum RobloxDomains {
 /// One immutable scope drives both PAC generation and proxy admission.
 public struct ServiceScope: Sendable {
     public enum Route: Equatable, Sendable { case protected, encryptedDNS, systemDirect, denied }
+    /// Discord kapatılırsa adları ne PAC'e girer ne de motor tarafından taşınır.
+    public var discordEnabled: Bool
     public var robloxEnabled: Bool
-    public init(robloxEnabled: Bool = false) { self.robloxEnabled = robloxEnabled }
-    public var suffixes: [String] { DiscordDomains.suffixes + (robloxEnabled ? RobloxDomains.suffixes : []) }
+    public init(discordEnabled: Bool = true, robloxEnabled: Bool = false) {
+        self.discordEnabled = discordEnabled
+        self.robloxEnabled = robloxEnabled
+    }
+    public var suffixes: [String] {
+        (discordEnabled ? DiscordDomains.suffixes : []) + (robloxEnabled ? RobloxDomains.suffixes : [])
+    }
     public var exactHosts: [String] { robloxEnabled ? RobloxDomains.exactHosts : [] }
     public func matches(_ host: String) -> Bool {
-        DiscordDomains.matches(host) || (robloxEnabled && RobloxDomains.matches(host))
+        (discordEnabled && DiscordDomains.matches(host)) || (robloxEnabled && RobloxDomains.matches(host))
     }
     public func route(_ host: String, nativeBridge: Bool, nativeActive: Bool) -> Route {
         if nativeBridge {

@@ -1,111 +1,153 @@
+import AppKit
 import SwiftUI
 import GecitAppCore
 import GecitCore
 
-struct AdvancedSection: View {
+/// Dişli simgesinin açtığı ayarlar (eski "Gelişmiş" bölümü). Bağlantı açıkken değiştirilemez.
+struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
-    @Binding var expanded: Bool
+    let back: () -> Void
 
     var body: some View {
-        DisclosureGroup(isExpanded: $expanded) {
-            VStack(alignment: .leading, spacing: 14) {
-                profile
-                Divider()
-                dns
-                if !model.trials.isEmpty {
-                    Divider()
-                    trials
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Ayarlar", back: back)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if model.state.isActive {
+                        Label("Profil ve DNS ayarları bağlantı kapalıyken değiştirilebilir.", systemImage: "lock")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 4)
+                    }
+                    profile
+                    dns
+                    if !model.trials.isEmpty { trials }
+                    if let health = model.health { stats(health) }
+                    logging
+                    helper
                 }
-                if let h = model.health {
-                    Divider()
-                    stats(h)
-                }
-                Divider()
-                helper
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 16)
             }
-            .padding(.top, 10)
-        } label: {
-            Text("Gelişmiş")
-                .font(.callout.weight(.medium))
+            .scrollIndicators(.never)
         }
-        .padding(14)
-        .background(.quinary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var profile: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle("Profili otomatik seç", isOn: $model.autoProfile)
-                .disabled(model.state.isActive)
-            if !model.autoProfile {
-                Picker("Profil", selection: $model.manualStrategy) {
-                    ForEach(Strategy.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .disabled(model.state.isActive)
-                Text(model.manualStrategy.detail).font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text("Profiller sırayla ve süre sınırıyla denenir; tüm Discord kontrollerini geçen en az müdahaleli profil seçilir ve bu ağ için hatırlanır.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        GroupSection(title: "PROFİL", footnote: model.autoProfile
+                     ? "Profiller sırayla ve süre sınırıyla denenir; tüm Discord kontrollerini geçen en az müdahaleli profil seçilir ve bu ağ için hatırlanır."
+                     : model.manualStrategy.detail) {
+            GroupRow(last: model.autoProfile && !(model.state.isActive && model.discordEnabled)) {
+                Text("Profili otomatik seç")
+            } trailing: {
+                Toggle("Profili otomatik seç", isOn: $model.autoProfile).toggleStyle(GreenSwitchStyle(width: 32, height: 19))
+                    .disabled(model.state.isActive)
             }
-            if model.state.isActive, model.autoProfile {
-                Button("Profilleri yeniden dene") { model.retryProfiles() }
-                    .disabled(model.state.isBusy)
+            if !model.autoProfile {
+                GroupRow(last: true) {
+                    Text("Profil")
+                } trailing: {
+                    Picker("Profil", selection: $model.manualStrategy) {
+                        ForEach(Strategy.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(model.state.isActive)
+                }
+            } else if model.state.isActive, model.discordEnabled {
+                GroupRow(last: true) {
+                    Text(model.activeStrategy.map { "Etkin: \($0.title)" } ?? "Etkin profil yok")
+                        .foregroundStyle(.secondary)
+                } trailing: {
+                    Button("Yeniden dene") { model.retryProfiles() }
+                        .buttonStyle(PillStyle(prominent: false, compact: true))
+                        .disabled(model.state.isBusy)
+                }
             }
         }
     }
 
     private var dns: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker("Şifreli DNS", selection: $model.provider) {
-                ForEach(DoHProvider.allCases, id: \.self) { Text($0.title).tag($0) }
+        GroupSection(title: "ŞİFRELİ DNS",
+                     footnote: "Motor üzerinden geçen adlar bu sağlayıcıya sorulur (DNS-over-HTTPS). Sistem DNS ayarınız değiştirilmez.") {
+            GroupRow(last: true) {
+                Text("Sağlayıcı")
+            } trailing: {
+                Picker("Sağlayıcı", selection: $model.provider) {
+                    ForEach(DoHProvider.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .disabled(model.state.isActive)
             }
-            .disabled(model.state.isActive)
-            Text("Motor üzerinden geçen Discord ve seçiliyse Roblox adları bu sağlayıcıya sorulur (DNS-over-HTTPS). Sistem DNS ayarınız değiştirilmez.")
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var trials: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Profil denemeleri").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(model.trials, id: \.strategy) { t in
-                HStack {
-                    Text(t.strategy.title).font(.caption)
-                    Spacer()
+        GroupSection(title: "PROFİL DENEMELERİ") {
+            ForEach(Array(model.trials.enumerated()), id: \.element.strategy) { index, t in
+                GroupRow(last: index == model.trials.count - 1) {
+                    Text(t.strategy.title)
+                } trailing: {
                     Text("\(t.passedCount)/\(CheckID.discordChecks.count)" + (t.report.medianLatency.map { " · \($0) ms" } ?? ""))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(t.fullyPassed ? .green : .secondary)
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(t.fullyPassed ? Palette.green : .secondary)
                 }
             }
         }
     }
 
     private func stats(_ h: EngineHealth) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Motor (gerçek sayaçlar)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 2) {
-                GridRow { Text("Açık bağlantı"); Text("\(h.active)") }
-                GridRow { Text("Toplam / hatalı"); Text("\(h.total) / \(h.failed)") }
-                GridRow { Text("Bölünen el sıkışma"); Text("\(h.desynced)") }
-                GridRow { Text("Aktarılan"); Text("↑ \(bytes(h.bytesUp))  ↓ \(bytes(h.bytesDown))") }
-                GridRow { Text("DNS (başarılı / hatalı)"); Text("\(h.dnsOK) / \(h.dnsFail)") }
+        GroupSection(title: "MOTOR (GERÇEK SAYAÇLAR)") {
+            statRow("Açık bağlantı", "\(h.active)")
+            statRow("Toplam / hatalı", "\(h.total) / \(h.failed)")
+            statRow("Bölünen el sıkışma", "\(h.desynced)")
+            statRow("Aktarılan", "↑ \(bytes(h.bytesUp))  ↓ \(bytes(h.bytesDown))")
+            statRow("DNS (başarılı / hatalı)", "\(h.dnsOK) / \(h.dnsFail)", last: true)
+        }
+    }
+
+    private func statRow(_ title: String, _ value: String, last: Bool = false) -> some View {
+        GroupRow(last: last) {
+            Text(title)
+        } trailing: {
+            Text(value).font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+
+    private var logging: some View {
+        GroupSection(title: "TANILAMA KAYDI",
+                     footnote: "Her bağlantının hedef adı, süresi ve kapanış nedeni motor.log dosyasına yazılır; ileti içeriği yazılmaz. Bir sonraki Başlat'ta geçerli olur.") {
+            GroupRow {
+                Text("Ayrıntılı motor kaydı")
+            } trailing: {
+                Toggle("Ayrıntılı motor kaydı", isOn: $model.verboseEngineLog).toggleStyle(GreenSwitchStyle(width: 32, height: 19))
             }
-            .font(.caption.monospacedDigit())
+            GroupRow(last: true) {
+                Text("Kayıt klasörü")
+            } trailing: {
+                Button("Göster") {
+                    let dir = AppLog.url.deletingLastPathComponent()
+                    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    NSWorkspace.shared.activateFileViewerSelecting([dir])
+                }
+                .buttonStyle(PillStyle(prominent: false, compact: true))
+            }
         }
     }
 
     private var helper: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Yardımcı servis").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text(model.helperInstalled ? "Kurulu. Seçili hizmetler için PAC ayarını açar/kapatır." : "Kurulu değil. İlk Başlat'ta bir kez onay istenir.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if model.helperInstalled {
-                Button("Kaldır") { model.uninstallHelper() }
-                    .disabled(model.state.isActive)
+        GroupSection(title: "YARDIMCI SERVİS",
+                     footnote: model.helperInstalled ? "Seçili hizmetler için sistem PAC ayarını açar ve kapatır." : "İlk Başlat'ta bir kez yönetici onayı istenir.") {
+            GroupRow(last: true) {
+                Text(model.helperInstalled ? "Kurulu" : "Kurulu değil")
+            } trailing: {
+                if model.helperInstalled {
+                    Button("Kaldır") { model.uninstallHelper() }
+                        .buttonStyle(PillStyle(prominent: false, compact: true))
+                        .disabled(model.state.isActive)
+                }
             }
         }
     }
@@ -120,20 +162,43 @@ struct MenuContent: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Text("Geçit: \(model.state.title)")
-        Text("Discord ve Roblox ayrıntıları ana pencerede gösterilir.")
+        Text("Geçit: \(model.statusTitle)")
         Button(model.state.isActive ? "Durdur" : "Başlat") { model.toggle() }
-            .disabled(model.state == .stopping || model.recovering)
+            .disabled(model.state == .stopping || model.recovering || (!model.state.isActive && !model.hasService))
         Button("Bağlantıyı test et") { model.testNow() }
             .disabled(!(model.state == .verified || model.state == .partial))
+        Button("Discord'u Geçit ile aç") {
+            if !AppModel.discordRunning || confirm("Discord yeniden başlatılsın mı?",
+                "Sesli görüşmelerin çalışması için Discord'un Geçit ile açılması gerekir. Açık olan Discord kapatılıp yeniden açılacak.", "Yeniden başlat") {
+                model.openDiscord()
+            }
+        }
+        .disabled(!(model.state == .verified || model.state == .partial) || !model.discordEnabled || !AppModel.discordInstalled)
         Divider()
         Button("Pencereyi aç") {
             openWindow(id: "main")
             NSApp.activate()
         }
-        Button("Ağ ayarlarını onar") { model.repair() }
+        Button("Ağ ayarlarını onar…") {
+            if confirm("Ağ ayarları onarılsın mı?",
+                       "Geçit'ten kalmış proxy ayarları geri alınır ve sahipsiz motor süreçleri durdurulur. Bağlantı açıksa önce kapatılır.", "Onar") {
+                model.repair()
+            }
+        }
+        .disabled(model.recovering || model.state.isBusy)
         Divider()
         Button("Geçit'ten çık (ayarları geri al)") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+
+    /// Menü çubuğundan yapılan, onay isteyen işlemler için sistem uyarısı.
+    private func confirm(_ title: String, _ message: String, _ action: String) -> Bool {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: action)
+        alert.addButton(withTitle: "Vazgeç")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 }

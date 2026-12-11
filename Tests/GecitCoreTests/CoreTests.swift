@@ -292,3 +292,36 @@ struct AddressPolicyTests {
         #expect(!AddressPolicy.isLoopbackName("localhost.example.com"))
     }
 }
+
+// MARK: Hizmet seçimi (Discord kapatılabilir)
+
+@Suite struct ServiceSelectionTests {
+    @Test(arguments: [(true, true), (true, false), (false, true), (false, false)])
+    func pacFollowsSelectedServices(discord: Bool, roblox: Bool) throws {
+        let scope = ServiceScope(discordEnabled: discord, robloxEnabled: roblox)
+        let ctx = try #require(JSContext())
+        var jsError: String?
+        ctx.exceptionHandler = { _, e in jsError = e?.toString() }
+        ctx.evaluateScript("function dnsDomainIs(h, d) { return h.slice(-d.length) == d; }")
+        ctx.evaluateScript(PAC.script(port: 47321, suffixes: scope.suffixes, exactHosts: scope.exactHosts))
+        #expect(jsError == nil, "PAC betiği geçersiz: \(jsError ?? "")")
+        for host in ["discord.com", "gateway.discord.gg", "eeu.discord.media", "www.roblox.com", "setup.rbxcdn.com", "example.com"] {
+            let actual = ctx.objectForKeyedSubscript("FindProxyForURL").call(withArguments: ["https://\(host)/", host]).toString()
+            #expect(actual == (scope.matches(host) ? "PROXY 127.0.0.1:47321; DIRECT" : "DIRECT"), "\(host)")
+        }
+        #expect(scope.matches("discord.com") == discord)
+        #expect(scope.matches("eeu.discord.media") == discord)
+        #expect(scope.matches("www.roblox.com") == roblox)
+        #expect(!scope.matches("example.com"))
+    }
+
+    @Test func discordLaunchPointsAtOwnedPAC() throws {
+        let args = DiscordLaunch.arguments(port: 47323)
+        #expect(args == ["--proxy-pac-url=http://127.0.0.1:47323/gecit.pac"])
+        let url = try #require(args.first?.split(separator: "=", maxSplits: 1).last.map(String.init))
+        #expect(Gecit.isOwnedPACURL(url))
+        let env = DiscordLaunch.environment(port: 47323)
+        #expect(env["HTTPS_PROXY"] == "http://127.0.0.1:47323")
+        #expect(env["NO_PROXY"]?.contains("127.0.0.1") == true)
+    }
+}

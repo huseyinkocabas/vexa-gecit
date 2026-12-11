@@ -166,8 +166,8 @@ public struct Verifier: Sendable {
     }
 
     /// Full report used after the system proxy is in place.
-    public func fullReport(timeout: TimeInterval = 8, includeRoblox: Bool = false) async -> VerificationReport {
-        async let discord = discordChecks(route: .system, timeout: timeout)
+    public func fullReport(timeout: TimeInterval = 8, includeDiscord: Bool = true, includeRoblox: Bool = false) async -> VerificationReport {
+        async let discord = includeDiscord ? discordChecks(route: .system, timeout: timeout) : []
         async let roblox = includeRoblox ? robloxChecks(route: .system, timeout: timeout) : []
         var results = await discord
         results += await roblox
@@ -179,13 +179,15 @@ public struct Verifier: Sendable {
             ]
         }
         // The system path check is the web check above done through PAC; record it explicitly.
-        let web = results.first { $0.id == .web }
+        // Discord kapalıysa aynı ölçüm Roblox web kontrolünden okunur.
+        let web = results.first { $0.id == (includeDiscord ? .web : .robloxWeb) }
+        let service = includeDiscord ? "Discord" : "Roblox"
         results.append(CheckResult(id: .systemPath, ok: web?.ok == true,
-                                   detail: web?.ok == true ? "sistem ayarlarıyla HTTPS erişimi var; uygulama oturumu test edilmedi" : "sistem yolu Discord'a ulaşamadı",
+                                   detail: web?.ok == true ? "sistem ayarlarıyla HTTPS erişimi var; uygulama oturumu test edilmedi" : "sistem yolu \(service)'a ulaşamadı",
                                    milliseconds: web?.milliseconds))
         let s = Self.session(.system, timeout: timeout)
         defer { s.invalidateAndCancel() }
         results.append(await http(.directWeb, Self.directURL, session: s) { r, _ in r.statusCode == 200 ? nil : "HTTP \(r.statusCode)" })
-        return VerificationReport(results: results, robloxRequested: includeRoblox)
+        return VerificationReport(results: results, robloxRequested: includeRoblox, discordRequested: includeDiscord)
     }
 }

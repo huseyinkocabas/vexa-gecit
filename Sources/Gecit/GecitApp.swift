@@ -10,7 +10,6 @@ struct GecitApp: App {
         Window("Geçit", id: "main") {
             MainView()
                 .environmentObject(delegate.model)
-                .frame(width: 480, height: 780)
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
@@ -29,9 +28,17 @@ struct GecitApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     // Created eagerly so the menu bar item and the window share one model.
-    @MainActor lazy var model = AppModel()
+    @MainActor lazy var model: AppModel = {
+        #if DEBUG
+        if Onizleme.outputDir != nil { return AppModel(sideEffects: false) }
+        #endif
+        return AppModel()
+    }()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if MainActor.assumeIsolated({ Onizleme.outputDir != nil }) { return }
+        #endif
         // Single instance: hand over to the copy that is already running.
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? Gecit.bundleID)
             .filter { $0 != NSRunningApplication.current }
@@ -42,6 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        MainActor.assumeIsolated {
+            if let dir = Onizleme.outputDir { Onizleme.run(dir: dir) }
+        }
+        #endif
         _ = MainActor.assumeIsolated { model }
     }
 

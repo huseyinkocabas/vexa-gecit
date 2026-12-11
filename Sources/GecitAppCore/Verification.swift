@@ -56,11 +56,14 @@ public struct VerificationReport: Equatable, Sendable {
     public var results: [CheckResult]
     public var date: Date
     public var robloxRequested: Bool
+    /// Discord kapalıyken Discord kontrolleri yapılmaz ve sonucu belirlemez.
+    public var discordRequested: Bool
 
-    public init(results: [CheckResult], date: Date = Date(), robloxRequested: Bool = false) {
+    public init(results: [CheckResult], date: Date = Date(), robloxRequested: Bool = false, discordRequested: Bool = true) {
         self.results = results
         self.date = date
         self.robloxRequested = robloxRequested
+        self.discordRequested = discordRequested
     }
 
     public func result(_ id: CheckID) -> CheckResult? { results.first { $0.id == id } }
@@ -69,9 +72,34 @@ public struct VerificationReport: Equatable, Sendable {
     /// apps are not actually routed, so it caps the outcome at partial.
     public var outcome: VerificationOutcome {
         guard robloxRequested else { return discordOutcome }
-        let anyReachable = (CheckID.discordChecks + CheckID.robloxHTTPChecks).contains { result($0)?.ok == true }
+        let checks = (discordRequested ? CheckID.discordChecks : []) + CheckID.robloxHTTPChecks
+        let anyReachable = checks.contains { result($0)?.ok == true }
         // HTTP probes cannot prove native login, launch or a UDP game session.
-        return anyReachable ? .partial : .failed("Discord ve Roblox erişimi doğrulanamadı.")
+        return anyReachable ? .partial : .failed(discordRequested ? "Discord ve Roblox erişimi doğrulanamadı." : "Roblox sunucularına ulaşılamadı.")
+    }
+
+    /// Hizmet ölçümleri arayüzde ayrı ayrı gösterilir: tümü geçti, bir kısmı geçti, hiçbiri geçmedi.
+    public enum ServiceHealth: Equatable, Sendable { case reachable, partial, unreachable }
+
+    public var discordHealth: ServiceHealth {
+        switch discordOutcome {
+        case .verified: .reachable
+        case .partial: .partial
+        case .failed: .unreachable
+        }
+    }
+
+    public var robloxHealth: ServiceHealth {
+        let passed = CheckID.robloxHTTPChecks.filter { result($0)?.ok == true }.count
+        if passed == CheckID.robloxHTTPChecks.count { return .reachable }
+        return passed > 0 ? .partial : .unreachable
+    }
+
+    /// Geçen Roblox HTTPS kontrollerinin ortanca süresi.
+    public var robloxMedianLatency: Int? {
+        let values = results.filter { CheckID.robloxHTTPChecks.contains($0.id) && $0.ok }.compactMap(\.milliseconds).sorted()
+        guard !values.isEmpty else { return nil }
+        return values[values.count / 2]
     }
 
     public var discordOutcome: VerificationOutcome {

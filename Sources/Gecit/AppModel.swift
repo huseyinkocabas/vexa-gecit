@@ -17,8 +17,24 @@ final class AppModel: ObservableObject {
     @Published private(set) var recovering = true
     @Published private(set) var robloxInstalled = false
     @Published private(set) var activeRobloxStrategy: Strategy?
-    @Published var robloxEnabled: Bool { didSet { defaults.set(robloxEnabled, forKey: "robloxEnabled") } }
-    @Published var showAdvanced = false
+    @Published var robloxEnabled: Bool {
+        didSet {
+            defaults.set(robloxEnabled, forKey: "robloxEnabled")
+            if oldValue != robloxEnabled { servicesChanged() }
+        }
+    }
+    /// Discord kapatılırsa adları PAC'e girmez ve motor tarafından taşınmaz.
+    @Published var discordEnabled: Bool {
+        didSet {
+            defaults.set(discordEnabled, forKey: "discordEnabled")
+            if oldValue != discordEnabled { servicesChanged() }
+        }
+    }
+    /// Bağlantının ilk doğrulandığı an; arayüzdeki "· 12 dk" süresi buradan hesaplanır.
+    @Published private(set) var connectedSince: Date?
+    @Published private(set) var launchingDiscord = false
+    /// Ayrıntılı motor kaydı (~/Library/Logs/Gecit/motor.log); bir sonraki Başlat'ta geçerli olur.
+    @Published var verboseEngineLog: Bool { didSet { defaults.set(verboseEngineLog, forKey: "AyrintiliMotorKaydi") } }
     @Published var autoProfile: Bool { didSet { defaults.set(autoProfile, forKey: "autoProfile") } }
     @Published var manualStrategy: Strategy { didSet { defaults.set(manualStrategy.rawValue, forKey: "manualStrategy") } }
     @Published var provider: DoHProvider { didSet { defaults.set(provider.rawValue, forKey: "provider") } }
@@ -37,7 +53,11 @@ final class AppModel: ObservableObject {
     private var operation: Task<Void, Never>?
     private var quitting = false
 
-    init() {
+    convenience init() { self.init(sideEffects: true) }
+
+    /// sideEffects: false yalnızca geliştirme önizlemesi içindir: günlük, ağ izleme,
+    /// yardımcı ve motor temizliği çalışmaz; sistem ayarlarına dokunulmaz.
+    init(sideEffects: Bool) {
         let dir = Bundle.main.executableURL!.deletingLastPathComponent()
         engineBinary = dir.appendingPathComponent("gecit-engine")
         engine = EngineController(binaryURL: engineBinary)
@@ -47,8 +67,11 @@ final class AppModel: ObservableObject {
         autoProfile = defaults.object(forKey: "autoProfile") as? Bool ?? true
         manualStrategy = Strategy(rawValue: defaults.string(forKey: "manualStrategy") ?? "") ?? .tlsRecordSNI
         provider = DoHProvider(rawValue: defaults.string(forKey: "provider") ?? "") ?? .cloudflare
-        AppLog.write("Geçit runtimeVersion=\(Gecit.appVersion) pid=\(getpid())")
         robloxEnabled = defaults.object(forKey: "robloxEnabled") as? Bool ?? true
+        discordEnabled = defaults.object(forKey: "discordEnabled") as? Bool ?? true
+        verboseEngineLog = defaults.bool(forKey: "AyrintiliMotorKaydi")
+        guard sideEffects else { return }
+        AppLog.write("Geçit runtimeVersion=\(Gecit.appVersion) pid=\(getpid())")
         refreshRobloxInstallation()
         nativeRoblox.onDiagnostic = { AppLog.write($0.safeLogLine) }
         engine.onUnexpectedExit = { [weak self] code in
@@ -79,6 +102,10 @@ final class AppModel: ObservableObject {
 
     func start() {
         guard !quitting, !recovering, !state.isActive, operation == nil else { return }
+        guard hasService else {
+            note = "En az bir hizmet seçin."
+            return
+        }
         note = nil
         report = nil
         refreshRobloxInstallation()
@@ -95,15 +122,17 @@ final class AppModel: ObservableObject {
             try Task.checkCancellation()
             network = NetworkIdentity.current()
             let initial = autoProfile ? (store.lastGood(network: network.key) ?? Strategy.autoOrder[0]) : manualStrategy
-            try await engine.start(strategy: initial, provider: provider, includeIPv6: network.hasGlobalIPv6, robloxEnabled: robloxEnabled, verboseLog: AppLog.engineVerboseEnabled ? AppLog.engineURL : nil)
+            try await engine.start(strategy: initial, provider: provider, includeIPv6: network.hasGlobalIPv6, discordEnabled: discordEnabled, robloxEnabled: robloxEnabled, verboseLog: engineLogURL)
             try Task.checkCancellation()
             send(.engineReady)
             activeStrategy = initial
             send(.verificationStarted)
 
             // Prove the engine path works before touching system settings.
-            let chosen = try await selectProfile(startingWith: initial)
-            activeStrategy = chosen
+            // Discord kapalıysa Discord profil denemesi yapılmaz; Roblox kendi profilini seçer.
+            let chosen = discordEnabled ? try await selectProfile(startingWith: initial) : initial
+            activeStrategy = discordEnabled ? chosen : nil
+            if !discordEnabled { trials = [] }
             if robloxEnabled { try await selectRobloxProfile(startingWith: chosen) }
             try Task.checkCancellation()
 
@@ -143,7 +172,7 @@ final class AppModel: ObservableObject {
         let s = URLSession(configuration: cfg)
         defer { s.invalidateAndCancel() }
         let t = Date()
-        let ok = (try? await s.data(from: Verifier.apiURL)) != nil
+        let ok = (try? await s.data(from: discordEnabled ? Verifier.apiURL : Verifier.robloxWebURL)) != nil
         AppLog.write("sistem PAC ısınma isteği: \(ok ? "ok" : "başarısız") \(Int(Date().timeIntervalSince(t) * 1000)) ms")
     }
 
@@ -218,6 +247,66 @@ final class AppModel: ObservableObject {
         }
     }
 
+    var hasService: Bool { discordEnabled || robloxEnabled }
+
+    private var engineLogURL: URL? { verboseEngineLog ? AppLog.engineURL : nil }
+
+    /// Bağlantı açıkken hizmet seçimi değişirse PAC ve motor kapsamı yeniden kurulur.
+    private func servicesChanged() {
+        guard !quitting, state.isActive, state != .stopping else { return }
+        stop()
+        let stopping = operation
+        Task {
+            await stopping?.value
+            if hasService, state == .off { start() }
+        }
+    }
+
+    /// Hata ekranındaki halka: ayarlar zaten geri alındı, yalnızca kapalı duruma döner.
+    func dismissFailure() {
+        guard case .failed = state, operation == nil else { return }
+        state = .off
+    }
+
+    static var discordInstalled: Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: DiscordLaunch.bundleID) != nil
+    }
+
+    static var discordRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: DiscordLaunch.bundleID).isEmpty
+    }
+
+    /// Discord'u bu motora yönlendirilmiş olarak açar; açıksa önce kapatır (onay arayüzde alınır).
+    func openDiscord() {
+        guard discordEnabled, state.isActive, !state.isBusy, !launchingDiscord,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: DiscordLaunch.bundleID) else { return }
+        let port = engine.port
+        launchingDiscord = true
+        Task {
+            defer { launchingDiscord = false }
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: DiscordLaunch.bundleID)
+            running.forEach { $0.terminate() }
+            for _ in 0..<80 where running.contains(where: { !$0.isTerminated }) {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            guard running.allSatisfy(\.isTerminated) else {
+                note = "Discord kapanmadı. Discord'dan tamamen çıkıp (⌘Q) yeniden deneyin."
+                return
+            }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.arguments = DiscordLaunch.arguments(port: port)
+            configuration.environment = DiscordLaunch.environment(port: port)
+            configuration.activates = true
+            do {
+                _ = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+                AppLog.write("Discord Geçit ile açıldı, port \(port)")
+                note = "Discord Geçit ile açıldı. Geçit'i durdurursan Discord doğrudan bağlantıya döner."
+            } catch {
+                note = "Discord açılamadı: \(error.localizedDescription)"
+            }
+        }
+    }
+
     func stop() {
         guard state.isActive, state != .stopping else { return }
         let pending = operation
@@ -250,6 +339,7 @@ final class AppModel: ObservableObject {
         activeStrategy = nil
         activeRobloxStrategy = nil
         report = nil
+        connectedSince = nil
         return restored && nativeRestored
     }
 
@@ -281,13 +371,13 @@ final class AppModel: ObservableObject {
     func verify(attempts: Int = 1) async {
         guard !Task.isCancelled, state.isActive, state != .stopping else { return }
         send(.verificationStarted)
-        var r = await Verifier().fullReport(includeRoblox: robloxEnabled)
+        var r = await Verifier().fullReport(includeDiscord: discordEnabled, includeRoblox: robloxEnabled)
         AppLog.write(r, label: "doğrulama")
         var left = attempts - 1
-        while left > 0, (r.discordOutcome != .verified || (robloxEnabled && !r.robloxHTTPPassed)), state == .verifying, !Task.isCancelled {
+        while left > 0, ((discordEnabled && r.discordOutcome != .verified) || (robloxEnabled && !r.robloxHTTPPassed)), state == .verifying, !Task.isCancelled {
             // Transient: proxy change still propagating, or a single slow handshake.
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            r = await Verifier().fullReport(includeRoblox: robloxEnabled)
+            r = await Verifier().fullReport(includeDiscord: discordEnabled, includeRoblox: robloxEnabled)
             AppLog.write(r, label: "doğrulama (tekrar)")
             left -= 1
         }
@@ -296,6 +386,10 @@ final class AppModel: ObservableObject {
         send(.verificationFinished(r.outcome))
         if case .failed = state {
             await teardown()
+            // Hata ekranı ve Tanılama hangi kontrolün geçmediğini göstermeye devam etsin.
+            report = r
+        } else if connectedSince == nil {
+            connectedSince = Date()
         }
     }
 
@@ -310,8 +404,8 @@ final class AppModel: ObservableObject {
         operation = Task {
             send(.verificationStarted)
             do {
-                let chosen = try await selectProfile(startingWith: Strategy.autoOrder[0])
-                activeStrategy = chosen
+                let chosen = discordEnabled ? try await selectProfile(startingWith: Strategy.autoOrder[0]) : Strategy.autoOrder[0]
+                activeStrategy = discordEnabled ? chosen : nil
                 if robloxEnabled { try await selectRobloxProfile(startingWith: chosen) }
                 try Task.checkCancellation()
                 state = .engineRunning
@@ -430,7 +524,7 @@ final class AppModel: ObservableObject {
             }
             do {
                 let s = activeStrategy ?? Strategy.autoOrder[0]
-                try await engine.start(strategy: s, provider: provider, includeIPv6: network.hasGlobalIPv6, robloxEnabled: robloxEnabled, verboseLog: AppLog.engineVerboseEnabled ? AppLog.engineURL : nil)
+                try await engine.start(strategy: s, provider: provider, includeIPv6: network.hasGlobalIPv6, discordEnabled: discordEnabled, robloxEnabled: robloxEnabled, verboseLog: engineLogURL)
                 try Task.checkCancellation()
                 if robloxEnabled { try await engine.setRobloxStrategy(activeRobloxStrategy ?? s) }
                 send(.engineReady)
@@ -527,7 +621,7 @@ enum AppError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .noWorkingProfile:
-            "Hiçbir profil Discord'a ulaşamadı. Bu ağdaki engelleme, bu uygulamanın yerel yöntemleriyle aşılamıyor olabilir; Gelişmiş bölümündeki deneme sonuçlarına bakın."
+            "Hiçbir profil Discord'a ulaşamadı. Bu ağdaki engelleme, bu uygulamanın yerel yöntemleriyle aşılamıyor olabilir; Ayarlar'daki profil denemelerine bakın."
         }
     }
 }
@@ -546,3 +640,22 @@ func runBlocking<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
         DispatchQueue.global(qos: .userInitiated).async { cont.resume(returning: work()) }
     }
 }
+
+#if DEBUG
+extension AppModel {
+    /// Yalnızca geliştirme önizlemesi: arayüzü sahte bir durumla çizer, hiçbir işlem başlatmaz.
+    func setPreviewState(_ state: ConnectionState, report: VerificationReport?, connectedSince: Date? = nil,
+                         note: String? = nil, health: EngineHealth? = nil, trials: [ProfileTrial] = [],
+                         activeStrategy: Strategy? = nil, helperInstalled: Bool = true) {
+        recovering = false
+        self.state = state
+        self.report = report
+        self.connectedSince = connectedSince
+        self.note = note
+        self.health = health
+        self.trials = trials
+        self.activeStrategy = activeStrategy
+        self.helperInstalled = helperInstalled
+    }
+}
+#endif

@@ -22,7 +22,7 @@ func usage() -> Never {
     print("""
     Kullanım: gecit-engine [--port N] [--strategy \(Strategy.allCases.map(\.rawValue).joined(separator: "|"))]
                            [--doh cloudflare|google] [--ipv6] [--parent-pid PID] [--verbose] [--log-file YOL]
-                           [--roblox] [--native-bridge] [--allow-any-host]   (sonuncusu yalnızca ölçüm için)
+                           [--roblox] [--no-discord] [--native-bridge] [--allow-any-host]   (sonuncusu yalnızca ölçüm için)
     Kontrol uç noktaları GECIT_TOKEN ortam değişkenindeki değeri X-Gecit-Token başlığında ister.
     """)
     exit(2)
@@ -45,8 +45,9 @@ while let arg = args.next() {
     case "--strategy": guard let v = args.next().flatMap(Strategy.init(rawValue:)) else { usage() }; config.strategy = v
     case "--doh": guard let v = args.next().flatMap(DoHProvider.init(rawValue:)) else { usage() }; config.provider = v
     case "--ipv6": config.includeIPv6 = true
-    case "--roblox": config.scope = ServiceScope(robloxEnabled: true)
-    case "--native-bridge": config.nativeBridge = true; config.scope = ServiceScope(robloxEnabled: true)
+    case "--roblox": config.scope.robloxEnabled = true
+    case "--no-discord": config.scope.discordEnabled = false
+    case "--native-bridge": config.nativeBridge = true; config.scope.robloxEnabled = true
     case "--allow-any-host": config.allowAnyHost = true
     case "--parent-pid": guard let v = args.next().flatMap(Int32.init) else { usage() }; parentPID = v
     case "--verbose": Log.verbose = true

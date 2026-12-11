@@ -81,7 +81,7 @@ public final class EngineController: @unchecked Sendable {
     }
 
     /// Starts the engine and waits for its READY line.
-    public func start(strategy: Strategy, provider: DoHProvider, includeIPv6: Bool, robloxEnabled: Bool = false, nativeBridge: Bool = false, verboseLog: URL? = nil) async throws {
+    public func start(strategy: Strategy, provider: DoHProvider, includeIPv6: Bool, discordEnabled: Bool = true, robloxEnabled: Bool = false, nativeBridge: Bool = false, verboseLog: URL? = nil) async throws {
         try Task.checkCancellation()
         stop()
         guard FileManager.default.isExecutableFile(atPath: binaryURL.path) else { throw Failure.binaryMissing(binaryURL.path) }
@@ -92,6 +92,7 @@ public final class EngineController: @unchecked Sendable {
         p.executableURL = binaryURL
         var args = ["--port", String(free), "--strategy", strategy.rawValue, "--doh", provider.rawValue, "--parent-pid", String(getpid())]
         if includeIPv6 { args.append("--ipv6") }
+        if !discordEnabled { args.append("--no-discord") }
         if robloxEnabled { args.append("--roblox") }
         if nativeBridge { args.append("--native-bridge") }
         if let verboseLog {

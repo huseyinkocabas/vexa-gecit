@@ -113,6 +113,26 @@ let allDiscord = Set(CheckID.discordChecks)
         if case .failed = r.outcome {} else { Issue.record("unknown is not access") }
     }
 
+    @Test func robloxOnlyReportIgnoresDiscord() {
+        let roblox = CheckID.robloxHTTPChecks.map { CheckResult(id: $0, ok: true, detail: "", milliseconds: 60) }
+        let ok = VerificationReport(results: roblox, robloxRequested: true, discordRequested: false)
+        #expect(ok.outcome == .partial)
+        #expect(ok.robloxHealth == .reachable)
+        #expect(ok.robloxMedianLatency == 60)
+        let none = VerificationReport(results: [], robloxRequested: true, discordRequested: false)
+        if case .failed(let why) = none.outcome { #expect(why.contains("Roblox")) } else { Issue.record("beklenen: failed") }
+        #expect(none.robloxHealth == .unreachable)
+        var partial = roblox
+        partial[0].ok = false
+        #expect(VerificationReport(results: partial, robloxRequested: true, discordRequested: false).robloxHealth == .partial)
+    }
+
+    @Test func discordHealthMirrorsOutcome() {
+        #expect(report(allDiscord, system: true).discordHealth == .reachable)
+        #expect(report([.web, .api]).discordHealth == .partial)
+        #expect(report([]).discordHealth == .unreachable)
+    }
+
     @Test func outcomes() {
         #expect(report(allDiscord, system: true).outcome == .verified)
         #expect(report(allDiscord, system: false).outcome == .partial)
@@ -309,6 +329,20 @@ let allDiscord = Set(CheckID.discordChecks)
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         #expect(bypassed)
+    }
+
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: binary.path)))
+    func discordCanBeTurnedOff() async throws {
+        let engine = EngineController(binaryURL: Self.binary)
+        defer { engine.stop() }
+        try await engine.start(strategy: .tlsRecordSNI, provider: .cloudflare, includeIPv6: false, discordEnabled: false, robloxEnabled: true)
+        for host in ["discord.com", "gateway.discord.gg", "cdn.discordapp.com", "eeu.discord.media"] {
+            #expect(try proxyStatus(port: engine.port, host: host) == 403, "\(host) Discord kapalıyken taşınmamalı")
+        }
+        #expect(try proxyStatus(port: engine.port, host: "www.roblox.com") == 301)
+        let pac = try String(contentsOf: URL(string: "http://127.0.0.1:\(engine.port)/gecit.pac")!, encoding: .utf8)
+        #expect(!pac.contains("discord"))
+        #expect(pac.contains("roblox.com"))
     }
 
     @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: binary.path)))

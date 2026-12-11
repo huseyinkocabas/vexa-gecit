@@ -1,6 +1,14 @@
 # Geçit 0.3.1
 
-macOS 14+ için Discord ve Roblox erişim uygulaması. Varsayılan açık **Roblox desteği** ile Başlat, Discord'un mevcut PAC/TLS motorunu etkinleştirir ve kurulu Roblox Player'ı kendisine özel proxy ortamıyla açar. Roblox zaten açıksa mevcut sürecin ortamı değiştirilemez: Roblox'tan normal biçimde çıkıp **Roblox'u Geçit ile aç** düğmesini kullanın. Kurulu değilse Discord çalışmaya devam eder.
+macOS 14+ için Discord ve Roblox erişim uygulaması. Ana ekrandaki **Discord** ve **Roblox** anahtarları hangi hizmetlerin yönlendirileceğini seçer; kapatılan hizmetin adları PAC'e girmez ve motor tarafından taşınmaz. Roblox açıkken Başlat, kurulu Roblox Player'ı kendisine özel proxy ortamıyla açar. Roblox zaten açıksa mevcut sürecin ortamı değiştirilemez: Roblox'tan normal biçimde çıkıp Roblox satırındaki **Aç** düğmesini kullanın.
+
+## Arayüz
+
+Tek ekran, kaydırma yok: durum halkanın renginden okunur (gri kapalı, turuncu bağlanıyor veya kısmi, yeşil bağlı, kırmızı hata). Ölçümler, kapsam ve **Ağ ayarlarını onar** (onay ister) **Tanılama** ekranındadır. Profil, şifreli DNS, motor sayaçları, ayrıntılı motor kaydı ve yardımcı servis dişli simgesindeki **Ayarlar** ekranındadır.
+
+## Discord masaüstü ve sesli görüşme
+
+Sesli görüşmenin çalıştığı doğrulanan düzen, PAC adresinin Discord'a başlatırken doğrudan verildiği düzendir (11 Aralık 2026: ses sunucusu `*.discord.media` bağlantısı motor üzerinden kuruldu, görüşme çalıştı). Bağlıyken Discord satırındaki **Aç** düğmesi Discord'u bu biçimde açar; Discord açıksa önce onay alıp kapatır. Aynı işi terminalden `sh Scripts/discord-gecit-ile-ac.sh` yapar. Discord'un yalnızca sistem PAC'iyle normal açılışında sesin çalışıp çalışmadığı ayrıca doğrulanmadı. Ses akışı (UDP) doğrudan gider; motor UDP taşımaz.
 
 ## Bu değişikliğin teşhisi
 
@@ -70,10 +78,10 @@ Otomatik testler Discord kapsamı/profil ayrımı, PAC geri alma, native doğrud
 ## Mac üzerinde kısa kabul testi
 
 1. Eski Geçit'ten ⌘Q ile çıkın ve yeni paketi açın. Önceki DNS/PAC/manuel proxy ayarlarınızı kaydedin. Roblox açıksa normal biçimde kapatın.
-2. Roblox desteği açıkken Başlat'a basın. Discord erişimini ve otomatik açılan Roblox'u kontrol edin. Native kartta proxy kullanımının görüldüğünü bekleyin; tarayıcı sonucunu native başarı saymayın.
+2. Roblox anahtarı açıkken Başlat'a basın. Discord erişimini ve otomatik açılan Roblox'u kontrol edin. Tanılama'daki Roblox uygulaması bölümünde proxy kullanımının görüldüğünü bekleyin; tarayıcı sonucunu native başarı saymayın.
 3. Roblox uygulamasında kendiniz oturum açın. Oyun bilgilerini/içeriklerini yükleyin, bir oyuna Play ile katılın ve oyun içinde gerçekten hareket edebildiğinizi doğrulayın. Aynı sırada Discord'da mesaj gönderin; gerekiyorsa sesli görüşme de deneyin.
 4. Durdur'a basın. DNS/PAC/manuel proxy değerlerinin öncekiyle aynı olduğunu ve Roblox'un kapalı bir yerel proxy nedeniyle takılmadığını kontrol edin. Yeniden Başlat ve ⌘Q akışını da aynı biçimde deneyin. Pencerenin kırmızı kapatma düğmesi önceki davranış gibi uygulamayı menü çubuğunda tutar; tam çıkış ⌘Q'dur.
-5. Sorun varsa **hangi aşama**, ekrandaki **sayısal hata kodu**, deneme saati ve native karttaki sabit hata nedenini paylaşın. Gerekirse `--roblox-logs` çıktısını ekleyin. Ham Roblox günlüğü, giriş bağlantısı, çerez veya belirteç paylaşmanız gerekmez. Giriş başarılı olup yalnızca oyuna katılma başarısızsa bunu özellikle belirtin; UDP yolu ayrıca incelenir.
+5. Sorun varsa **hangi aşama**, ekrandaki **sayısal hata kodu**, deneme saati ve Tanılama'daki Roblox uygulaması bölümünde görünen hata nedenini paylaşın. Gerekirse `--roblox-logs` çıktısını ekleyin. Ham Roblox günlüğü, giriş bağlantısı, çerez veya belirteç paylaşmanız gerekmez. Giriş başarılı olup yalnızca oyuna katılma başarısızsa bunu özellikle belirtin; UDP yolu ayrıca incelenir.
 
 ## Resmî kaynaklar
 

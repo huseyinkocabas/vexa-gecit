@@ -12,11 +12,13 @@ public enum PAC {
             .map { "h == \"\($0)\" || dnsDomainIs(h, \".\($0)\")" }
             + exactHosts.map { "h == \"\($0)\"" })
             .joined(separator: " ||\n        ")
+        // Hiç hizmet seçili değilse geçerli bir betik yine üretilir; her şey doğrudan gider.
+        let condition = conditions.isEmpty ? "false" : conditions
         return """
         function FindProxyForURL(url, host) {
           var h = host.toLowerCase();
           if (h.charAt(h.length - 1) == ".") h = h.slice(0, -1);
-          if (\(conditions)) {
+          if (\(condition)) {
             return "PROXY \(Gecit.loopbackHost):\(port); DIRECT";
           }
           return "DIRECT";
