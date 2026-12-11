@@ -29,6 +29,10 @@ swift Scripts/make-icon.swift "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONSET"
 
+# Vexa Media imzası (koyu/açık tema logoları).
+for f in Packaging/Marka/vexa-logo-*; do
+  [[ -f "$f" ]] && cp "$f" "$APP/Contents/Resources/"
+done
 for f in THIRD-PARTY-NOTICES README.md; do
   [[ -f "$f" ]] && cp "$f" "$APP/Contents/Resources/"
 done

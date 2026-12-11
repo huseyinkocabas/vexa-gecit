@@ -139,12 +139,9 @@ struct PanelStatusTab: View {
             Spacer(minLength: 0)
 
             HStack {
-                Button("Pencereyi aç") {
-                    openWindow(id: "main")
-                    NSApp.activate()
-                }
+                Button("Pencereyi aç") { MainWindow.open(fallback: openWindow) }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text("v\(Gecit.appVersion)").foregroundStyle(.tertiary)
+                SignatureMark()
                 Button("Çık") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
                     .help("Geçit'ten çık; ağ ayarları geri alınır.")

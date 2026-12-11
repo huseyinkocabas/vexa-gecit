@@ -113,8 +113,9 @@ struct HomeScreen: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                Spacer()
-                Text("v\(Gecit.appVersion)").foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                SignatureMark()
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
             }
             .font(.system(size: 12))
             .padding(.horizontal, 22)

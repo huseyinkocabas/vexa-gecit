@@ -10,6 +10,7 @@ struct GecitApp: App {
         Window("Geçit", id: "main") {
             MainView()
                 .environmentObject(delegate.model)
+                .modifier(CaptureOpenWindow())
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
@@ -17,13 +18,6 @@ struct GecitApp: App {
             CommandGroup(replacing: .newItem) {}
         }
 
-        MenuBarExtra {
-            PanelView()
-                .environmentObject(delegate.model)
-        } label: {
-            Image(systemName: delegate.model.state.menuSymbol)
-        }
-        .menuBarExtraStyle(.window)
     }
 }
 
@@ -35,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         return AppModel()
     }()
+    /// Menü çubuğu simgesi ve balonu (oklu panel).
+    @MainActor private var statusBar: StatusBarController?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -55,7 +51,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let dir = Onizleme.outputDir { Onizleme.run(dir: dir) }
         }
         #endif
-        _ = MainActor.assumeIsolated { model }
+        MainActor.assumeIsolated {
+            #if DEBUG
+            if Onizleme.outputDir != nil { return }
+            #endif
+            statusBar = StatusBarController(model: model)
+        }
     }
 
     /// Closing the window keeps the connection; the app stays in the menu bar.
@@ -70,3 +71,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Ana pencere açıldığında SwiftUI'nin pencere açma eylemini saklar (balondaki "Pencereyi aç" için).
+private struct CaptureOpenWindow: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onAppear { MainWindow.openAction = openWindow }
+    }
+}

@@ -6,11 +6,13 @@ macOS 14+ için Discord ve Roblox erişim uygulaması. Ana ekrandaki **Discord**
 
 Tek ekran, kaydırma yok: durum halkanın renginden okunur (gri kapalı, turuncu bağlanıyor veya kısmi, yeşil bağlı, kırmızı hata). Ölçümler, kapsam ve **Ağ ayarlarını onar** (onay ister) **Tanılama** ekranındadır. Profil, şifreli DNS, motor sayaçları, ayrıntılı motor kaydı ve yardımcı servis dişli simgesindeki **Ayarlar** ekranındadır.
 
-Menü çubuğundaki kalkan simgesi aynı işleri küçük bir panelde açar (360 × 560 pt). Panelin üstünde **Durum · Tanılama · Ayarlar** sekmeleri vardır. Durum sekmesinde:
+Menü çubuğundaki kalkan simgesi aynı işleri, simgenin altında ortalanan oklu bir balonda açar (360 × 560 pt). Panelin üstünde **Durum · Tanılama · Ayarlar** sekmeleri vardır. Durum sekmesinde:
 - **Durum kartı:** rengi duruma göre değişir; Başlat, Durdur ve Tekrar dene buradadır.
 - **Hizmet kartları:** Discord ve Roblox için birer kart: anahtar, ölçülen gecikme ve bağlıyken **Aç** düğmesi.
 - **Son kontrol satırı:** son ölçümün zamanı ve **Test et** düğmesi.
-- **En alt satır:** **Pencereyi aç** ve **Çık** (ayarları geri alır, ⌘Q).
+- **En alt satır:** **Pencereyi aç**, ortada Vexa Media logosu ve sürüm, **Çık** (ayarları geri alır, ⌘Q).
+
+Vexa Media logosu ana pencerenin alt satırında da yer alır. Koyu temada beyaz, açık temada siyah logo kullanılır. Logo dosyaları `Packaging/Marka/` klasöründedir; paketleme betiği bunları uygulamaya ekler.
 
 ## Discord masaüstü ve sesli görüşme
 
