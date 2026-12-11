@@ -16,6 +16,8 @@ enum Onizleme {
     private struct Scenario {
         var name: String
         var screen: Screen = .home
+        /// Verilirse pencere yerine menü çubuğu paneli çizilir.
+        var panel: PanelTab? = nil
         var discord = true
         var roblox = true
         var configure: (AppModel) -> Void
@@ -52,6 +54,29 @@ enum Onizleme {
                 $0.setPreviewState(.verified, report: report(discordOK: true, roblox: false), connectedSince: started,
                                    note: "Discord Geçit ile açıldı. Geçit'i durdurursan Discord doğrudan bağlantıya döner.")
             },
+            Scenario(name: "p01-kapali", panel: .status, roblox: false) { $0.setPreviewState(.off, report: nil) },
+            Scenario(name: "p02-baglaniyor", panel: .status) { $0.setPreviewState(.verifying, report: nil) },
+            Scenario(name: "p03-acik", panel: .status) {
+                $0.setPreviewState(.partial, report: report(discordOK: true, roblox: true, date: Date().addingTimeInterval(-120)), connectedSince: started)
+            },
+            Scenario(name: "p04-hata", panel: .status) {
+                $0.setPreviewState(.failed("Discord sunucularına ulaşılamadı."), report: report(discordOK: false, roblox: true))
+            },
+            Scenario(name: "p05-tanilama", panel: .diagnostics) {
+                $0.setPreviewState(.partial, report: report(discordOK: true, roblox: true), connectedSince: started)
+            },
+            Scenario(name: "p06-ayarlar", panel: .settings, roblox: false) {
+                $0.setPreviewState(.verified, report: report(discordOK: true, roblox: false), connectedSince: started,
+                                   health: health, trials: [ProfileTrial(strategy: .tlsRecordSNI, report: report(discordOK: true, roblox: false))],
+                                   activeStrategy: .tlsRecordSNI)
+            },
+            Scenario(name: "p07-kismi-not", panel: .status) {
+                $0.setPreviewState(.partial, report: report(discordOK: true, roblox: true, robloxPartial: true), connectedSince: started,
+                                   note: "Discord Geçit ile açıldı. Geçit'i durdurursan Discord doğrudan bağlantıya döner.")
+            },
+            Scenario(name: "p08-tanilama-kismi", panel: .diagnostics) {
+                $0.setPreviewState(.partial, report: report(discordOK: true, roblox: true, robloxPartial: true), connectedSince: started)
+            },
         ]
         for dark in [true, false] {
             for scenario in scenarios {
@@ -60,16 +85,20 @@ enum Onizleme {
                 model.robloxEnabled = scenario.roblox
                 scenario.configure(model)
                 let file = url.appendingPathComponent("\(scenario.name)-\(dark ? "koyu" : "acik").png")
-                render(MainView(initialScreen: scenario.screen).environmentObject(model), dark: dark, to: file)
+                if let tab = scenario.panel {
+                    render(PanelView(initialTab: tab).environmentObject(model), dark: dark, panel: true, to: file)
+                } else {
+                    render(MainView(initialScreen: scenario.screen).environmentObject(model), dark: dark, to: file)
+                }
             }
         }
         print("önizleme yazıldı: \(url.path)")
         exit(0)
     }
 
-    private static func render<V: View>(_ view: V, dark: Bool, to file: URL) {
+    private static func render<V: View>(_ view: V, dark: Bool, panel: Bool = false, to file: URL) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 560),
-                              styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+                              styleMask: panel ? [.borderless] : [.titled, .closable, .miniaturizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -80,7 +109,7 @@ enum Onizleme {
         window.setFrame(NSRect(x: -4000, y: -4000, width: 360, height: 560), display: true)
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-        guard let frame = window.contentView?.superview,
+        guard let frame = panel ? window.contentView : window.contentView?.superview,
               let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { return }
         frame.cacheDisplay(in: frame.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: file)
@@ -92,7 +121,7 @@ enum Onizleme {
         return try? JSONDecoder().decode(EngineHealth.self, from: Data(json.utf8))
     }
 
-    private static func report(discordOK: Bool, roblox: Bool, robloxPartial: Bool = false) -> VerificationReport {
+    private static func report(discordOK: Bool, roblox: Bool, robloxPartial: Bool = false, date: Date = Date()) -> VerificationReport {
         let fail = "zaman aşımı (8 sn)"
         var results = [
             CheckResult(id: .web, ok: discordOK, detail: discordOK ? "HTTP 200" : fail, milliseconds: 38),
@@ -110,7 +139,7 @@ enum Onizleme {
             ]
         }
         results.append(CheckResult(id: .systemPath, ok: discordOK, detail: "", milliseconds: 38))
-        return VerificationReport(results: results, robloxRequested: roblox)
+        return VerificationReport(results: results, date: date, robloxRequested: roblox)
     }
 }
 #endif

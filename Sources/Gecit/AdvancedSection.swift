@@ -3,14 +3,15 @@ import SwiftUI
 import GecitAppCore
 import GecitCore
 
-/// Dişli simgesinin açtığı ayarlar (eski "Gelişmiş" bölümü). Bağlantı açıkken değiştirilemez.
+/// Ayarlar: pencerede dişli simgesiyle, menü çubuğu panelinde "Ayarlar" sekmesiyle açılır.
+/// `back` verilmezse (panel) üst başlık çizilmez. Profil ve DNS bağlantı açıkken değiştirilemez.
 struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
-    let back: () -> Void
+    let back: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(title: "Ayarlar", back: back)
+            if let back { ScreenHeader(title: "Ayarlar", back: back) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if model.state.isActive {
@@ -26,8 +27,8 @@ struct SettingsScreen: View {
                     logging
                     helper
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 6)
+                .padding(.horizontal, back == nil ? 16 : 20)
+                .padding(.top, back == nil ? 0 : 6)
                 .padding(.bottom, 16)
             }
             .scrollIndicators(.never)
@@ -154,51 +155,5 @@ struct SettingsScreen: View {
 
     private func bytes(_ n: UInt64) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file)
-    }
-}
-
-struct MenuContent: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Text("Geçit: \(model.statusTitle)")
-        Button(model.state.isActive ? "Durdur" : "Başlat") { model.toggle() }
-            .disabled(model.state == .stopping || model.recovering || (!model.state.isActive && !model.hasService))
-        Button("Bağlantıyı test et") { model.testNow() }
-            .disabled(!(model.state == .verified || model.state == .partial))
-        Button("Discord'u Geçit ile aç") {
-            if !AppModel.discordRunning || confirm("Discord yeniden başlatılsın mı?",
-                "Sesli görüşmelerin çalışması için Discord'un Geçit ile açılması gerekir. Açık olan Discord kapatılıp yeniden açılacak.", "Yeniden başlat") {
-                model.openDiscord()
-            }
-        }
-        .disabled(!(model.state == .verified || model.state == .partial) || !model.discordEnabled || !AppModel.discordInstalled)
-        Divider()
-        Button("Pencereyi aç") {
-            openWindow(id: "main")
-            NSApp.activate()
-        }
-        Button("Ağ ayarlarını onar…") {
-            if confirm("Ağ ayarları onarılsın mı?",
-                       "Geçit'ten kalmış proxy ayarları geri alınır ve sahipsiz motor süreçleri durdurulur. Bağlantı açıksa önce kapatılır.", "Onar") {
-                model.repair()
-            }
-        }
-        .disabled(model.recovering || model.state.isBusy)
-        Divider()
-        Button("Geçit'ten çık (ayarları geri al)") { NSApp.terminate(nil) }
-            .keyboardShortcut("q")
-    }
-
-    /// Menü çubuğundan yapılan, onay isteyen işlemler için sistem uyarısı.
-    private func confirm(_ title: String, _ message: String, _ action: String) -> Bool {
-        NSApp.activate()
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(withTitle: action)
-        alert.addButton(withTitle: "Vazgeç")
-        return alert.runModal() == .alertFirstButtonReturn
     }
 }

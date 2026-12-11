@@ -18,11 +18,12 @@ struct GecitApp: App {
         }
 
         MenuBarExtra {
-            MenuContent()
+            PanelView()
                 .environmentObject(delegate.model)
         } label: {
             Image(systemName: delegate.model.state.menuSymbol)
         }
+        .menuBarExtraStyle(.window)
     }
 }
 

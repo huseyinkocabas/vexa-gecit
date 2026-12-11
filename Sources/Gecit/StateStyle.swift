@@ -10,6 +10,8 @@ enum Palette {
     static let card = adaptive(light: 0xFFFFFF, dark: 0x26262A)
     static let cardStroke = adaptive(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.07)
     static let iconTile = adaptive(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.08)
+    /// Panel sekme denetiminde seçili sekmenin zemini.
+    static let segmentOn = adaptive(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 1, darkAlpha: 0.14)
     static let ringIdle = adaptive(light: 0xC7C7CC, dark: 0x4A4A4F)
     static let ringFill = adaptive(light: 0xE9E9EE, dark: 0x2C2C30)
     static let green = adaptive(light: 0x1F9D45, dark: 0x32D35A)
