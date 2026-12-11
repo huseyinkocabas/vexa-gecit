@@ -246,6 +246,29 @@ final class ClientSession {
     private var flightPending = [UInt8]()
     private var flightDone = false
 
+    // Ayrıntılı kayıt (--verbose): bağlantı başına hedef, süre, bayt ve kapanış nedeni.
+    private static let idLock = NSLock()
+    nonisolated(unsafe) private static var nextID = 0
+    private let id: Int = {
+        idLock.lock(); defer { idLock.unlock() }
+        nextID += 1
+        return nextID
+    }()
+    private let openedAt = DispatchTime.now()
+    private var target = "-"
+    private var bytesUp = 0
+    private var bytesDown = 0
+    private var firstDownMs: Int?
+    private var closeNote: String?
+
+    private func elapsedMs(since t: DispatchTime? = nil) -> Int {
+        Int((DispatchTime.now().uptimeNanoseconds - (t ?? openedAt).uptimeNanoseconds) / 1_000_000)
+    }
+
+    private func note(_ reason: String) {
+        if closeNote == nil { closeNote = reason }
+    }
+
     init(client: NWConnection, server: ProxyServer) {
         self.client = client
         self.server = server
@@ -259,7 +282,7 @@ final class ClientSession {
         }
         client.start(queue: queue)
         queue.asyncAfter(deadline: .now() + Self.headTimeout) { [self] in
-            if !headDone && !closed { finish() }
+            if !headDone && !closed { note("istek başlığı zaman aşımı"); finish() }
         }
         readHead()
     }
@@ -267,6 +290,10 @@ final class ClientSession {
     private func finish() {
         guard !closed else { return }
         closed = true
+        if headDone {
+            let first = firstDownMs.map { "\($0) ms" } ?? "yok"
+            Log.info("#\(id) kapandı \(target) süre=\(elapsedMs()) ms ↑\(bytesUp) ↓\(bytesDown) ilk-yanıt=\(first) neden=\(closeNote ?? "iptal/hata")")
+        }
         client.cancel()
         upstream?.cancel()
         connecting?.cancel()
@@ -300,6 +327,7 @@ final class ClientSession {
 
     private func respond(_ code: Int, _ type: String, _ body: Data) {
         let reason = [200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 502: "Bad Gateway"][code] ?? "Error"
+        note("yerel yanıt \(code)")
         var head = "HTTP/1.1 \(code) \(reason)\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
         if code == 502 { head = head.replacingOccurrences(of: "Connection: close", with: "Proxy-Connection: close\r\nConnection: close") }
         client.send(content: Data(head.utf8) + body, isComplete: true, completion: .contentProcessed { [self] _ in finish() })
@@ -399,6 +427,8 @@ final class ClientSession {
         let route = server.route(host)
         let isSupported = route == .protected
         connectionStrategy = server.strategy(for: host)
+        target = "\(host):\(port)"
+        Log.info("#\(id) istek \(connectReply ? "CONNECT" : "HTTP") \(target) yol=\(route) strateji=\(isSupported ? connectionStrategy.rawValue : "yok")")
         guard route != .denied || server.engineConfig.allowAnyHost else {
             server.engineStats.failure("kapsam dışı ad reddedildi")
             return respond(403, "text/plain", Data("Gecit yalnizca etkin hizmetlerin alan adlarini tasir.\n".utf8))
@@ -421,6 +451,7 @@ final class ClientSession {
                     let resolved = try await server.dns.resolve(host)
                     // Genel bir ad yerel ağa çözülürse (DNS rebinding) aktarım yapılmaz.
                     addrs = allowAny ? resolved : resolved.filter { !AddressPolicy.isNonPublicAddress($0) }
+                    Log.info("#\(id) DoH \(host) -> \(addrs.isEmpty ? "boş" : addrs.joined(separator: ","))")
                 } else {
                     // Local names, or all native requests after Stop, use ordinary DNS.
                     addrs = [host]
@@ -428,6 +459,7 @@ final class ClientSession {
                 queue.async { self.connect(addrs, index: 0, port: port, host: host, isSupported: isSupported, initial: initial, connectReply: connectReply) }
             } catch {
                 queue.async {
+                    Log.info("#\(self.id) DoH hatası \(host): \(error)")
                     self.server.engineStats.failure("\(error)")
                     self.respond(502, "text/plain", Data("\(error)\n".utf8))
                 }
@@ -438,6 +470,7 @@ final class ClientSession {
     private func connect(_ addrs: [String], index: Int, port: UInt16, host: String, isSupported: Bool, initial: [UInt8], connectReply: Bool) {
         guard !closed else { return }
         guard index < addrs.count else {
+            Log.info("#\(id) hedefe ulaşılamadı \(target) (\(addrs.count) adres denendi)")
             server.engineStats.failure("stage=\(RobloxStage.forHost(host).rawValue) transport=tcp cause=upstream_unreachable")
             return respond(502, "text/plain", Data("upstream unreachable\n".utf8))
         }
@@ -449,6 +482,7 @@ final class ClientSession {
         let conn = NWConnection(host: NWEndpoint.Host(addrs[index]), port: NWEndpoint.Port(rawValue: port)!, using: params)
         var settled = false
         connecting = conn
+        let dialStart = DispatchTime.now()
         conn.stateUpdateHandler = { [self] state in
             switch state {
             case .ready where !settled:
@@ -456,14 +490,17 @@ final class ClientSession {
                 connecting = nil
                 guard !closed else { conn.cancel(); return }
                 upstream = conn
+                Log.info("#\(id) bağlandı \(addrs[index]):\(port) \(elapsedMs(since: dialStart)) ms")
                 established(isSupported: isSupported, initial: initial, connectReply: connectReply)
             case .failed, .waiting:
                 if !settled {
                     settled = true
                     if connecting === conn { connecting = nil }
+                    Log.info("#\(id) bağlanamadı \(addrs[index]):\(port) \(elapsedMs(since: dialStart)) ms durum=\(state)")
                     conn.cancel()
                     connect(addrs, index: index + 1, port: port, host: host, isSupported: isSupported, initial: initial, connectReply: connectReply)
-                } else if case .failed = state {
+                } else if case .failed(let err) = state {
+                    note("sunucu bağlantısı hata: \(err)")
                     finish()
                 }
             case .cancelled:
@@ -477,12 +514,16 @@ final class ClientSession {
 
     private func established(isSupported: Bool, initial: [UInt8], connectReply: Bool) {
         let begin = { [self] in
-            pump(from: upstream!, to: client, count: server.engineStats.down)
+            pump(from: upstream!, to: client) { [self] n in
+                if firstDownMs == nil { firstDownMs = elapsedMs() }
+                bytesDown += n
+                server.engineStats.down(n)
+            }
             if isSupported && connectReply {
                 startFirstFlight(initial)
             } else {
                 if !initial.isEmpty { send(initial, to: upstream!) }
-                pump(from: client, to: upstream!, count: server.engineStats.up)
+                pump(from: client, to: upstream!, count: countUp)
             }
         }
         if connectReply {
@@ -523,7 +564,7 @@ final class ClientSession {
             flightDone = true
             if !flightPending.isEmpty { send(flightPending, to: upstream) }
             flightPending = []
-            pump(from: client, to: upstream, count: server.engineStats.up)
+            pump(from: client, to: upstream, count: countUp)
             return
         case .needMore:
             break
@@ -533,20 +574,20 @@ final class ClientSession {
             if flightDone {
                 // Süre doldu: bu okuma artık sıradan aktarımın parçası.
                 if let data, !data.isEmpty {
-                    server.engineStats.up(data.count)
+                    countUp(data.count)
                     upstream.send(content: data, completion: .contentProcessed { [self] err in
                         if err != nil { return finish() }
-                        if done { halfClose(upstream) } else { pump(from: client, to: upstream, count: server.engineStats.up) }
+                        if done { halfClose(upstream) } else { pump(from: client, to: upstream, count: countUp) }
                     })
                 } else if done || error != nil {
                     halfClose(upstream)
                 } else {
-                    pump(from: client, to: upstream, count: server.engineStats.up)
+                    pump(from: client, to: upstream, count: countUp)
                 }
                 return
             }
-            if let error { Log.info("istemci: \(error)"); return finish() }
-            if done && data == nil { return finish() }
+            if let error { note("istemci hata (ilk kayıt): \(error)"); return finish() }
+            if done && data == nil { note("istemci ilk kayıttan önce kapattı"); return finish() }
             flightPending += data.map(Array.init) ?? []
             continueFirstFlight()
         }
@@ -558,26 +599,32 @@ final class ClientSession {
         guard let offset = TLSClientHello.splitOffset(for: strategy, record: record),
               let (a, b) = TLSClientHello.splitRecord(record, bodyOffset: offset) else {
             send(record + tail, to: upstream)
-            pump(from: client, to: upstream, count: server.engineStats.up)
+            pump(from: client, to: upstream, count: countUp)
             return
         }
         server.engineStats.didDesync()
-        server.engineStats.up(record.count + tail.count)
+        countUp(record.count + tail.count)
         if strategy == .tlsRecordSNITCP {
             upstream.send(content: Data(a), completion: .contentProcessed { [self] _ in
                 queue.asyncAfter(deadline: .now() + .milliseconds(10)) { [self] in
                     upstream.send(content: Data(b + tail), completion: .contentProcessed { [self] err in
                         if err != nil { return finish() }
-                        pump(from: client, to: upstream, count: server.engineStats.up)
+                        pump(from: client, to: upstream, count: countUp)
                     })
                 }
             })
         } else {
             upstream.send(content: Data(a + b + tail), completion: .contentProcessed { [self] err in
                 if err != nil { return finish() }
-                pump(from: client, to: upstream, count: server.engineStats.up)
+                pump(from: client, to: upstream, count: countUp)
             })
         }
+    }
+
+    /// Giden baytı hem genel sayaca hem bu bağlantının kaydına ekler.
+    private func countUp(_ n: Int) {
+        bytesUp += n
+        server.engineStats.up(n)
     }
 
     private func send(_ bytes: [UInt8], to conn: NWConnection) {
@@ -595,6 +642,8 @@ final class ClientSession {
                     if done { halfClose(dst) } else { pump(from: src, to: dst, count: count) }
                 })
             } else if done || error != nil {
+                let side = src === client ? "istemci" : "sunucu"
+                note(error.map { "\(side) hata: \($0)" } ?? "\(side) kapattı")
                 halfClose(dst)
             } else {
                 pump(from: src, to: dst, count: count)
@@ -608,7 +657,7 @@ final class ClientSession {
         if halfClosed >= 2 { finish() }
         else if halfClosed == 1 {
             queue.asyncAfter(deadline: .now() + Self.halfCloseTimeout) { [self] in
-                if !closed && halfClosed < 2 { finish() }
+                if !closed && halfClosed < 2 { note("yarı kapalı zaman aşımı"); finish() }
             }
         }
     }

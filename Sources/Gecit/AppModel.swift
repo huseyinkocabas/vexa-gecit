@@ -95,7 +95,7 @@ final class AppModel: ObservableObject {
             try Task.checkCancellation()
             network = NetworkIdentity.current()
             let initial = autoProfile ? (store.lastGood(network: network.key) ?? Strategy.autoOrder[0]) : manualStrategy
-            try await engine.start(strategy: initial, provider: provider, includeIPv6: network.hasGlobalIPv6, robloxEnabled: robloxEnabled)
+            try await engine.start(strategy: initial, provider: provider, includeIPv6: network.hasGlobalIPv6, robloxEnabled: robloxEnabled, verboseLog: AppLog.engineVerboseEnabled ? AppLog.engineURL : nil)
             try Task.checkCancellation()
             send(.engineReady)
             activeStrategy = initial
@@ -430,7 +430,7 @@ final class AppModel: ObservableObject {
             }
             do {
                 let s = activeStrategy ?? Strategy.autoOrder[0]
-                try await engine.start(strategy: s, provider: provider, includeIPv6: network.hasGlobalIPv6, robloxEnabled: robloxEnabled)
+                try await engine.start(strategy: s, provider: provider, includeIPv6: network.hasGlobalIPv6, robloxEnabled: robloxEnabled, verboseLog: AppLog.engineVerboseEnabled ? AppLog.engineURL : nil)
                 try Task.checkCancellation()
                 if robloxEnabled { try await engine.setRobloxStrategy(activeRobloxStrategy ?? s) }
                 send(.engineReady)

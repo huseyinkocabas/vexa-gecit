@@ -5,6 +5,10 @@ import Foundation
 public enum AppLog {
     public static let url: URL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/Gecit/gecit.log")
+    /// Ayrıntılı motor kaydı; yalnızca `defaults write com.huseyinkocabas.gecit AyrintiliMotorKaydi -bool true`
+    /// ile açıldığında yazılır.
+    public static let engineURL: URL = url.deletingLastPathComponent().appendingPathComponent("motor.log")
+    public static var engineVerboseEnabled: Bool { UserDefaults.standard.bool(forKey: "AyrintiliMotorKaydi") }
     private static let queue = DispatchQueue(label: "gecit.log")
     private static let maxBytes = 512 * 1024
 

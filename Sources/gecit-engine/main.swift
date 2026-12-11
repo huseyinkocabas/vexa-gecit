@@ -21,7 +21,7 @@ if getrlimit(RLIMIT_NOFILE, &fileLimit) == 0 {
 func usage() -> Never {
     print("""
     Kullanım: gecit-engine [--port N] [--strategy \(Strategy.allCases.map(\.rawValue).joined(separator: "|"))]
-                           [--doh cloudflare|google] [--ipv6] [--parent-pid PID] [--verbose]
+                           [--doh cloudflare|google] [--ipv6] [--parent-pid PID] [--verbose] [--log-file YOL]
                            [--roblox] [--native-bridge] [--allow-any-host]   (sonuncusu yalnızca ölçüm için)
     Kontrol uç noktaları GECIT_TOKEN ortam değişkenindeki değeri X-Gecit-Token başlığında ister.
     """)
@@ -50,6 +50,9 @@ while let arg = args.next() {
     case "--allow-any-host": config.allowAnyHost = true
     case "--parent-pid": guard let v = args.next().flatMap(Int32.init) else { usage() }; parentPID = v
     case "--verbose": Log.verbose = true
+    case "--log-file":
+        guard let v = args.next() else { usage() }
+        if !Log.openFile(v) { Log.warn("kayıt dosyası açılamadı: \(v)") }
     default: usage()
     }
 }
