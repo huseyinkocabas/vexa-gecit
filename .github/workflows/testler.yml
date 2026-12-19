@@ -1,0 +1,35 @@
+# Her push ve pull request'te otomatik testleri GitHub'ın macOS sunucusunda çalıştırır.
+# Testler yalnızca bilgisayarın kendi içinde (127.0.0.1) bağlantı kurar; sistem ayarlarına,
+# DNS'e veya proxy'ye dokunmaz ve yönetici yetkisi istemez.
+name: Testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testler-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: macOS testleri
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Araç sürümleri
+        run: |
+          sw_vers
+          swift --version
+          xcodebuild -version
+
+      - name: Testleri çalıştır
+        run: bash Scripts/test.sh

@@ -141,7 +141,7 @@ struct PanelStatusTab: View {
             HStack {
                 Button("Pencereyi aç") { MainWindow.open(fallback: openWindow) }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SignatureMark()
+                VexaLogo()
                 Button("Çık") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
                     .help("Geçit'ten çık; ağ ayarları geri alınır.")

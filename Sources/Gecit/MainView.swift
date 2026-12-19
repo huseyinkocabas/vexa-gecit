@@ -100,9 +100,13 @@ struct HomeScreen: View {
 
             Spacer(minLength: 0)
 
-            noteLine
-                .frame(height: 34)
-                .padding(.horizontal, 22)
+            // Not yalnızca varken yer kaplar; altında 24 pt logo için nefes payı bırakılır.
+            if model.note != nil {
+                noteLine
+                    .frame(height: 34)
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 14)
+            }
 
             HStack {
                 Button { open(.diagnostics) } label: {
@@ -114,8 +118,9 @@ struct HomeScreen: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SignatureMark()
-                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                VexaLogo()
+                VersionLabel()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .font(.system(size: 12))
             .padding(.horizontal, 22)

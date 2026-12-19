@@ -1,6 +1,64 @@
-# Geçit 0.3.1
+# Geçit
 
-macOS 14+ için Discord ve Roblox erişim uygulaması. Ana ekrandaki **Discord** ve **Roblox** anahtarları hangi hizmetlerin yönlendirileceğini seçer; kapatılan hizmetin adları PAC'e girmez ve motor tarafından taşınmaz. Roblox açıkken Başlat, kurulu Roblox Player'ı kendisine özel proxy ortamıyla açar. Roblox zaten açıksa mevcut sürecin ortamı değiştirilemez: Roblox'tan normal biçimde çıkıp Roblox satırındaki **Aç** düğmesini kullanın.
+**Mac'inin ayarlarını bozmayan Discord ve Roblox erişim uygulaması.** VPN değildir: trafiğin başka bir ülkeye gitmez, VPN gibi bağlantını yavaşlatmaz. Geçit yalnızca engellenen bağlantıların başlangıcını, internet sağlayıcısının okuyamayacağı biçimde gönderir.
+
+[English](README.en.md) · Sürüm 0.3.1 · macOS 14 ve üstü · Apple Silicon ve Intel
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/gecit-demo-koyu.gif">
+    <img src="docs/gecit-demo-acik.gif" width="416" alt="Geçit ana penceresi: Kapalı, Bağlanıyor, Bağlı ve Tanılama ekranları sırayla">
+  </picture>
+  <br>
+  <sub>Başlat → Bağlanıyor → Discord ve Roblox erişilebilir → Tanılama. Görüntüler uygulamanın önizleme modunda örnek verilerle çizildi.</sub>
+</p>
+
+## İndir ve kur
+
+1. [Releases](../../releases) sayfasından `Gecit-<sürüm>-universal.dmg` dosyasını indir.
+2. DMG'yi aç ve **Geçit**'i **Applications** klasörüne sürükle.
+3. Geçit'i ilk kez açtığında macOS uyarı verir, çünkü uygulama Apple tarafından onaylanmış (notarize) değildir. **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünde Geçit için **Yine de Aç**'a bas.
+4. **Başlat**'a bas. İlk seferde yardımcı servisi kurmak için bir kez yönetici onayı istenir.
+
+İndirdiğin dosyanın değiştirilmediğini doğrulamak için DMG, ZIP ve `.sha256` dosyalarını aynı klasöre koyup Terminal'de şunu çalıştır:
+
+```sh
+shasum -a 256 -c Gecit-<sürüm>-universal.sha256
+```
+
+## Test durumu
+
+| Ne | Sonuç | Tarih |
+| --- | --- | --- |
+| Discord: mesajlar ve sesli görüşme (Geçit'teki **Aç** düğmesiyle) | ✅ Çalışıyor | 11 Aralık 2026 |
+| Roblox: hesaba giriş ve oyuna katılma | ✅ Çalışıyor | 20 Aralık 2026 |
+| Discord'un yalnızca sistem ayarıyla, normal açılışında sesli görüşme | Denenmedi | |
+| Intel Mac | Denenmedi | |
+
+Başka bir internet sağlayıcısında denediysen sonucu bir issue ile paylaş, tabloya ekleyelim.
+
+## Neden Geçit?
+
+macOS için başka DPI aşma araçları da var. Çoğu hazır bir motoru (SpoofDPI, ByeDPI, zapret) paketler ya da bütün trafiği sanal bir ağ arayüzünden geçirir. Geçit'in farkları:
+
+| | Geçit |
+| --- | --- |
+| **Motor** | Kendi motoru. Şifreli DNS, TLS ayrıştırma ve proxy Swift ile yazıldı; dışarıdan program indirilmez. |
+| **Kapsam** | Discord ve Roblox ayrı anahtarlarla seçilir. Kapatılan hizmet hiç yönlendirilmez, geri kalan trafiğin her zamanki gibi gider. |
+| **Sistem ayarları** | Yalnızca proxy otomatik yapılandırma (PAC) ayarı değişir ve Durdur'da ya da çıkışta eski hâline döner. Sistem DNS'ine, ağ rotalarına, güvenlik duvarına ve sertifikalara dokunulmaz. |
+| **Roblox** | Proxy yalnızca Geçit'in açtığı Roblox Player sürecine verilir, diğer uygulamalar etkilenmez. |
+| **Profil seçimi** | Ağında çalışan yöntemi kendisi bulur ve her ağ için hatırlar. Uykudan uyanınca ve ağ değişince kendini toparlar. |
+| **Güvenlik** | Yönetici yetkili yardımcı servis yalnızca imzası kurulumda sabitlenen Geçit uygulamasından komut alır. Motorun kontrol uç noktaları rastgele bir anahtar ister. |
+| **Gizlilik** | Telemetri, hesap ve uzak sunucu yok. Tanılama kayıtlarına parola, çerez ve oturum anahtarı yazılmaz. |
+| **Testler** | 78 otomatik test, her değişiklikte GitHub'da çalışır. |
+
+Sınırları da açık: Geçit UDP trafiğini taşımaz. Roblox oyun trafiği ve Discord ses akışı doğrudan gider. Ağın UDP'yi de engelliyorsa Geçit bu engeli aşmaz.
+
+Geçit, Discord veya Roblox ile bağlantılı değildir; onlar tarafından onaylanmamış ya da desteklenmemiştir.
+
+## Nasıl kullanılır
+
+Geçit macOS 14+ için Discord ve Roblox erişim uygulamasıdır. Ana ekrandaki **Discord** ve **Roblox** anahtarları hangi hizmetlerin yönlendirileceğini seçer; kapatılan hizmetin adları PAC'e girmez ve motor tarafından taşınmaz. Roblox açıkken Başlat, kurulu Roblox Player'ı kendisine özel proxy ortamıyla açar. Roblox zaten açıksa mevcut sürecin ortamı değiştirilemez: Roblox'tan normal biçimde çıkıp Roblox satırındaki **Aç** düğmesini kullanın.
 
 ## Arayüz
 
@@ -10,9 +68,9 @@ Menü çubuğundaki kalkan simgesi aynı işleri, simgenin altında ortalanan ok
 - **Durum kartı:** rengi duruma göre değişir; Başlat, Durdur ve Tekrar dene buradadır.
 - **Hizmet kartları:** Discord ve Roblox için birer kart: anahtar, ölçülen gecikme ve bağlıyken **Aç** düğmesi.
 - **Son kontrol satırı:** son ölçümün zamanı ve **Test et** düğmesi.
-- **En alt satır:** **Pencereyi aç**, ortada Vexa Media logosu ve sürüm, **Çık** (ayarları geri alır, ⌘Q).
+- **En alt satır:** **Pencereyi aç**, ortada Vexa Media logosu, **Çık** (ayarları geri alır, ⌘Q). Sürüm logonun üzerine gelince görünür.
 
-Vexa Media logosu ana pencerenin alt satırında da yer alır. Koyu temada beyaz, açık temada siyah logo kullanılır. Logo dosyaları `Packaging/Marka/` klasöründedir; paketleme betiği bunları uygulamaya ekler.
+Vexa Media logosu ana pencerenin alt satırında da ortadadır; sürüm sağ alt köşede yazar. Koyu temada beyaz, açık temada siyah logo kullanılır. Logo dosyaları `Packaging/Marka/` klasöründedir; paketleme betiği bunları uygulamaya ekler.
 
 ## Discord masaüstü ve sesli görüşme
 
@@ -24,7 +82,7 @@ Sesli görüşmenin çalıştığı doğrulanan düzen, PAC adresinin Discord'a 
 
 Ayrı ölçümde sistem DNS'i başlangıç alanına `195.175.254.2` döndürürken doğrulanmış HTTPS üzerinden şifreli DNS farklı CDN adresleri döndürdü. Doğrudan TLS isteği zaman aşımına uğradı. Eski PAC motoru üzerinden başlangıç HTTPS isteği başarılıydı. Kurulu Roblox binary'si libcurl ve `https_proxy`/`HTTPS_PROXY` desteği içeriyor. Sürece özel proxy ile yapılan ilk kısa gerçek Player denemesinde başlangıçtaki TLS hataları görülmedi ve uygulama ileri aşamaya geçti. Bu bulgular Player'ın tarayıcı PAC yoluna otomatik katılmadığını ve native HTTP istemcisinin açıkça yönlendirilmesi gerektiğini destekliyor.
 
-**Giriş yapıldığı veya bir oyuna katılındığı doğrulanmadı.** Önceki hata UDP aşamasına ulaşmadan oluşuyor; bundan UDP engeli olduğu sonucu çıkarılmadı.
+**20 Aralık 2026: Hesaba giriş ve oyuna katılma doğrulandı.** Geçit ile açılan Roblox Player'da elle yapılan denemede hesaba giriş yapıldı ve bir oyuna katılındı. Oyun UDP'si doğrudan gittiği için bu sonuç, denemenin yapıldığı ağda oyun UDP'sinin engellenmediğini de gösteriyor. Başka internet sağlayıcılarında ayrıca denenmedi.
 
 ## Ağ yolları
 
@@ -63,7 +121,9 @@ bash Scripts/test.sh
 bash Scripts/build-app.sh
 ```
 
-Çıktılar: `build/Geçit.app`, `dist/Gecit-0.3.1-arm64.zip`. Yerel ad-hoc imzalıdır; Network Extension yetkisi gerektirmez.
+Çıktılar: `build/Geçit.app` ve `dist/` klasöründe `Gecit-0.3.1-universal.zip`, `Gecit-0.3.1-universal.dmg` ile ikisinin SHA-256 özetini içeren `Gecit-0.3.1-universal.sha256`. Varsayılan derleme Universal 2'dir (arm64 + x86_64). Daha hızlı yerel derleme için `GECIT_ARCH=arm64 bash Scripts/build-app.sh` kullanılır. Paket yerel ad-hoc imzalıdır; Developer ID imzası ve notarization yoktur. Network Extension yetkisi gerektirmez.
+
+Geçit çalışırken `build/Geçit.app` yeniden derlenirse çalışan kopya diskte değişir. Önce ⌘Q ile tam çıkış yapın.
 
 Sistem ayarlarını değiştirmeyen kontroller:
 

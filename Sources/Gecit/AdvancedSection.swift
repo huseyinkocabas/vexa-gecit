@@ -14,6 +14,7 @@ struct SettingsScreen: View {
             if let back { ScreenHeader(title: "Ayarlar", back: back) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    startup
                     if model.state.isActive {
                         Label("Profil ve DNS ayarları bağlantı kapalıyken değiştirilebilir.", systemImage: "lock")
                             .font(.system(size: 11))
@@ -32,6 +33,29 @@ struct SettingsScreen: View {
                 .padding(.bottom, 16)
             }
             .scrollIndicators(.never)
+        }
+        // Kullanıcı Sistem Ayarları'ndan değiştirmiş olabilir; ekran her açıldığında sistemden okunur.
+        .onAppear { model.refreshLaunchAtLogin() }
+    }
+
+    private var startupFootnote: String {
+        if let error = model.launchAtLoginError { return error }
+        return model.launchAtLogin
+            ? "Geçit, Mac açıldığında kendiliğinden açılır. Bağlantı için Başlat'a basman gerekir."
+            : "Kapalıyken Geçit'i kendin açarsın."
+    }
+
+    private var startup: some View {
+        GroupSection(title: "BAŞLANGIÇ", footnote: startupFootnote) {
+            GroupRow(last: true) {
+                Text("Mac açılınca başlat")
+            } trailing: {
+                Toggle("Mac açılınca başlat", isOn: Binding(
+                    get: { model.launchAtLogin },
+                    set: { model.setLaunchAtLogin($0) }
+                ))
+                .toggleStyle(GreenSwitchStyle(width: 32, height: 19))
+            }
         }
     }
 

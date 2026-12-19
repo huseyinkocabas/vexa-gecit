@@ -6,7 +6,9 @@ import GecitCore
 /// Resources klasöründedir (`vexa-logo-beyaz`, `vexa-logo-siyah`; pdf, svg veya png).
 /// Dosya bulunamazsa hiçbir şey çizilmez.
 struct VexaLogo: View {
-    var height: CGFloat = 14
+    /// Hüseyin'in düzenleyicide kaydettiği değerler (12 Aralık 2026): 24 pt, %75.
+    var height: CGFloat = 24
+    var opacity: Double = 0.75
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -16,8 +18,9 @@ struct VexaLogo: View {
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)
                 .frame(height: height)
-                .opacity(0.55)
+                .opacity(opacity)
                 .accessibilityLabel("Vexa Media")
+                .help("Geçit \(Gecit.appVersion) · Vexa Media")
         }
     }
 
@@ -47,15 +50,11 @@ struct VexaLogo: View {
     }
 }
 
-/// Alt satırın ortası: logo ve yanında küçük sürüm.
-struct SignatureMark: View {
+/// Sağ alt köşedeki küçük sürüm yazısı (ana pencere).
+struct VersionLabel: View {
     var body: some View {
-        HStack(spacing: 6) {
-            VexaLogo()
-            Text("v\(Gecit.appVersion)")
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
-        }
-        .help("Geçit \(Gecit.appVersion) · Vexa Media")
+        Text("v\(Gecit.appVersion)")
+            .font(.system(size: 10.5))
+            .foregroundStyle(.tertiary)
     }
 }

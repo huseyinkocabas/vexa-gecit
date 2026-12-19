@@ -38,9 +38,13 @@ final class AppModel: ObservableObject {
     @Published var autoProfile: Bool { didSet { defaults.set(autoProfile, forKey: "autoProfile") } }
     @Published var manualStrategy: Strategy { didSet { defaults.set(manualStrategy.rawValue, forKey: "manualStrategy") } }
     @Published var provider: DoHProvider { didSet { defaults.set(provider.rawValue, forKey: "provider") } }
+    /// Mac açılınca Geçit'i aç: ~/Library/LaunchAgents içindeki tanım dosyasının varlığından okunur.
+    @Published private(set) var launchAtLogin = false
+    @Published private(set) var launchAtLoginError: String?
 
     private let defaults = UserDefaults.standard
     private let store = ProfileStore()
+    private let loginLauncher = LoginLauncher()
     private let helper = HelperClient()
     private let engine: EngineController
     let nativeRoblox: RobloxNativeController
@@ -72,6 +76,7 @@ final class AppModel: ObservableObject {
         verboseEngineLog = defaults.bool(forKey: "AyrintiliMotorKaydi")
         guard sideEffects else { return }
         AppLog.write("Geçit runtimeVersion=\(Gecit.appVersion) pid=\(getpid())")
+        keepLoginLauncherPathCurrent()
         refreshRobloxInstallation()
         nativeRoblox.onDiagnostic = { AppLog.write($0.safeLogLine) }
         engine.onUnexpectedExit = { [weak self] code in
@@ -237,6 +242,41 @@ final class AppModel: ObservableObject {
 
     private func refreshRobloxInstallation() {
         robloxInstalled = RobloxNativeController.installedURL != nil
+    }
+
+    // MARK: Mac açılınca başlat
+
+    func refreshLaunchAtLogin() {
+        launchAtLogin = loginLauncher.isEnabled
+    }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        launchAtLoginError = nil
+        do {
+            if on {
+                try loginLauncher.enable(appPath: Bundle.main.bundlePath)
+            } else {
+                try loginLauncher.disable()
+            }
+            AppLog.write("Mac açılınca başlat: \(on ? "açık" : "kapalı")")
+        } catch {
+            launchAtLoginError = on ? "Açılış kaydı eklenemedi: \(error.localizedDescription)"
+                                    : "Açılış kaydı kaldırılamadı: \(error.localizedDescription)"
+            AppLog.write("Mac açılınca başlat değiştirilemedi: \(error.localizedDescription)")
+        }
+        refreshLaunchAtLogin()
+    }
+
+    /// Geçit başka bir klasöre taşındıysa açılış kaydını yeni yola günceller.
+    private func keepLoginLauncherPathCurrent() {
+        do {
+            if try loginLauncher.updatePathIfMoved(currentAppPath: Bundle.main.bundlePath) {
+                AppLog.write("Mac açılınca başlat: uygulama yolu güncellendi")
+            }
+        } catch {
+            AppLog.write("Mac açılınca başlat: yol güncellenemedi: \(error.localizedDescription)")
+        }
+        refreshLaunchAtLogin()
     }
 
     func openRoblox() {

@@ -1,5 +1,7 @@
 #!/bin/bash
-# Builds build/Geçit.app (arm64, release, ad-hoc signed) and dist/Gecit-<version>.zip.
+# Builds build/Geçit.app (release, ad-hoc signed) and, in dist/, a zip, a dmg and one
+# SHA-256 file for both. Default is a Universal 2 build (arm64 + x86_64); for a quicker
+# local build run: GECIT_ARCH=arm64 bash Scripts/build-app.sh
 # Ad-hoc signing is for local use only; it is NOT Developer ID signing or notarization.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,11 +10,18 @@ VERSION="$(sed -n 's/.*appVersion = "\(.*\)".*/\1/p' Sources/GecitCore/Constants
 BUILD="$(date +%Y%m%d%H%M)"
 APP="build/Geçit.app"
 
-echo "==> Derleniyor (release, arm64) v$VERSION"
-swift build -c release --arch arm64 --product Gecit
-swift build -c release --arch arm64 --product gecit-engine
-swift build -c release --arch arm64 --product gecit-helper
-BIN="$(swift build -c release --arch arm64 --show-bin-path)"
+case "${GECIT_ARCH:-universal}" in
+  universal) ARCH_FLAGS=(--arch arm64 --arch x86_64); ARCH_LABEL="universal" ;;
+  arm64)     ARCH_FLAGS=(--arch arm64);               ARCH_LABEL="arm64" ;;
+  x86_64)    ARCH_FLAGS=(--arch x86_64);              ARCH_LABEL="x86_64" ;;
+  *) echo "GECIT_ARCH universal, arm64 veya x86_64 olmalı" >&2; exit 1 ;;
+esac
+
+echo "==> Derleniyor (release, $ARCH_LABEL) v$VERSION"
+swift build -c release "${ARCH_FLAGS[@]}" --product Gecit
+swift build -c release "${ARCH_FLAGS[@]}" --product gecit-engine
+swift build -c release "${ARCH_FLAGS[@]}" --product gecit-helper
+BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)"
 
 echo "==> Paket oluşturuluyor: $APP"
 rm -rf "$APP"
@@ -44,9 +53,26 @@ codesign --force --sign - --options runtime --identifier com.huseyinkocabas.geci
 codesign --force --sign - --options runtime "$APP"
 codesign --verify --deep --strict "$APP"
 
+echo "==> Mimariler: $(lipo -archs "$APP/Contents/MacOS/Gecit")"
+
 mkdir -p dist
-ZIP="dist/Gecit-$VERSION-arm64.zip"
-rm -f "$ZIP"
+NAME="Gecit-$VERSION-$ARCH_LABEL"
+ZIP="dist/$NAME.zip"
+DMG="dist/$NAME.dmg"
+SUMS="dist/$NAME.sha256"
+rm -f "$ZIP" "$DMG" "$SUMS"
 ditto -c -k --keepParent "$APP" "$ZIP"
-shasum -a 256 "$ZIP" | tee "$ZIP.sha256"
-echo "==> Tamam: $APP"
+
+echo "==> Disk görüntüsü oluşturuluyor: $DMG"
+STAGE="build/dmg-icerik"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/Geçit.app"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname "Geçit $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+rm -rf "$STAGE"
+hdiutil verify "$DMG" >/dev/null
+
+# Dosya adlarıyla yazılır; indiren kişi aynı klasörde `shasum -a 256 -c <dosya>.sha256` çalıştırır.
+(cd dist && shasum -a 256 "$NAME.zip" "$NAME.dmg") | tee "$SUMS"
+echo "==> Tamam: $APP, $ZIP, $DMG"
