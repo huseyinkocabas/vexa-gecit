@@ -28,6 +28,10 @@ To check that the download was not altered, put the DMG, the ZIP and the `.sha25
 shasum -a 256 -c Gecit-<version>-universal.sha256
 ```
 
+### Updating
+
+When a new version is out, a **Yeni sürüm** (new version) strip appears on Geçit's main screen. **İndir** (Download) opens the release on this page. Drag the new Geçit from the DMG over the old one in Applications. Each release is signed anew, so the first **Başlat** asks once more for administrator approval for the helper service. You can turn the check off under **Ayarlar → Güncellemeler** (Settings → Updates).
+
 ## Test status
 
 | What | Result | Date |
@@ -51,8 +55,8 @@ There are other DPI tools for macOS. Most of them bundle a ready-made engine (Sp
 | **Roblox** | The proxy is given only to the Roblox Player process that Geçit opens; other apps are not affected. |
 | **Profile choice** | Finds the method that works on your network and remembers it per network. Recovers after sleep and network changes. |
 | **Security** | The privileged helper only takes commands from the Geçit app whose code signature was pinned at install time. The engine's control endpoints require a random key. |
-| **Privacy** | No telemetry, no account, no remote server. Diagnostic logs never contain passwords, cookies or session tokens. |
-| **Tests** | 78 automated tests run on GitHub with every change. |
+| **Privacy** | No telemetry, no account, no remote server. The only outside request is a once-a-day "what is the latest version?" question to GitHub, which you can turn off in Settings. Diagnostic logs never contain passwords, cookies or session tokens. |
+| **Tests** | 93 automated tests run on GitHub with every change. |
 
 The limits are clear too: Geçit does not carry UDP traffic. Roblox game traffic and Discord voice go directly. If your network also blocks UDP, Geçit cannot get around that.
 

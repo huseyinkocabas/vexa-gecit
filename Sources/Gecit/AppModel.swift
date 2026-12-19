@@ -42,6 +42,28 @@ final class AppModel: ObservableObject {
     @Published private(set) var launchAtLogin = false
     @Published private(set) var launchAtLoginError: String?
 
+    /// "Ağımı Tara": son sonuç yalnızca bellekte tutulur.
+    @Published private(set) var scanReport: NetworkScanReport?
+    @Published private(set) var scanning = false
+    @Published private(set) var scanStep = ""
+    @Published private(set) var scanProgress = 0.0
+    /// "Uygula" ile kaydedilen profil; yeni taramada sıfırlanır.
+    @Published private(set) var scanApplied: Strategy?
+    private var scanTask: Task<Void, Never>?
+
+    /// Güncelleme denetimi: günde bir kez GitHub'a en son sürüm sorulur. Kapatılabilir.
+    @Published var checkUpdates: Bool {
+        didSet {
+            defaults.set(checkUpdates, forKey: "GuncellemeDenetle")
+            if checkUpdates { checkForUpdatesIfDue() } else { availableUpdate = nil }
+        }
+    }
+    @Published private(set) var availableUpdate: ReleaseInfo?
+    @Published private(set) var updateStatus: String?
+    @Published private(set) var checkingUpdate = false
+    private let updateChecker = UpdateChecker()
+    var updateCheckConfigured: Bool { updateChecker.isConfigured }
+
     private let defaults = UserDefaults.standard
     private let store = ProfileStore()
     private let loginLauncher = LoginLauncher()
@@ -74,6 +96,7 @@ final class AppModel: ObservableObject {
         robloxEnabled = defaults.object(forKey: "robloxEnabled") as? Bool ?? true
         discordEnabled = defaults.object(forKey: "discordEnabled") as? Bool ?? true
         verboseEngineLog = defaults.bool(forKey: "AyrintiliMotorKaydi")
+        checkUpdates = defaults.object(forKey: "GuncellemeDenetle") as? Bool ?? true
         guard sideEffects else { return }
         AppLog.write("Geçit runtimeVersion=\(Gecit.appVersion) pid=\(getpid())")
         keepLoginLauncherPathCurrent()
@@ -89,6 +112,14 @@ final class AppModel: ObservableObject {
             // Test hook: `open Geçit.app --args -GecitAutoStart YES` (argument domain only).
             if UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["GecitAutoStart"] != nil {
                 self.start()
+            }
+        }
+        // Açılıştan biraz sonra, sonra her 6 saatte bir: süresi geldiyse denetle (en fazla günde bir).
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            while !Task.isCancelled {
+                self?.checkForUpdatesIfDue()
+                try? await Task.sleep(nanoseconds: 6 * 3600 * 1_000_000_000)
             }
         }
     }
@@ -391,6 +422,8 @@ final class AppModel: ObservableObject {
     /// Wait for in-flight helper mutations before restoring; AppKit keeps us alive.
     func shutdownForQuit() async -> Bool {
         quitting = true
+        cancelScan()
+        await scanTask?.value
         let pending = operation
         pending?.cancel()
         if state.isActive { send(.stopRequested) }
@@ -457,6 +490,124 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: Ağımı Tara
+
+    var canScan: Bool { !scanning && !recovering && !quitting && hasService && !state.isBusy }
+
+    func startScan() {
+        guard canScan else { return }
+        let services: [ScanService] = (discordEnabled ? [.discord] : []) + (robloxEnabled ? [.roblox] : [])
+        let scanner = NetworkScanner(engineBinary: engineBinary, provider: provider)
+        scanning = true
+        scanApplied = nil
+        scanProgress = 0
+        scanStep = "Hazırlanıyor"
+        AppLog.write("ağ taraması başladı: \(services.map(\.rawValue).joined(separator: ","))")
+        scanTask = Task {
+            let report = await scanner.run(services: services) { [weak self] step, fraction in
+                self?.scanStep = step
+                self?.scanProgress = fraction
+            }
+            if Task.isCancelled {
+                AppLog.write("ağ taraması durduruldu")
+            } else {
+                scanReport = report
+                AppLog.write("ağ taraması: \(report.logLine)")
+            }
+            scanning = false
+            scanTask = nil
+        }
+    }
+
+    func cancelScan() {
+        scanTask?.cancel()
+    }
+
+    /// Taramanın önerdiği Discord profili; Roblox profili her başlatmada kendiliğinden seçilir.
+    var scanRecommendation: Strategy? { scanReport?.service(.discord)?.recommended }
+
+    /// Bu ağ için şu an kullanılan ya da kayıtlı Discord profili.
+    var currentProfileForNetwork: Strategy? {
+        if state.isActive, discordEnabled, let activeStrategy { return activeStrategy }
+        if !autoProfile { return manualStrategy }
+        return store.lastGood(network: NetworkIdentity.current().key)
+    }
+
+    /// Önerilen profili bu ağ için kaydeder; elle seçim açıksa onu da değiştirir. Geçit açıksa
+    /// çalışan motor hemen bu profile geçer ve bağlantı yeniden doğrulanır.
+    func applyScanRecommendation() {
+        guard let report = scanReport, let s = scanRecommendation else { return }
+        store.save(s, network: report.networkKey)
+        if !autoProfile { manualStrategy = s }
+        scanApplied = s
+        AppLog.write("ağ taraması önerisi uygulandı: \(s.rawValue)")
+        guard state.isActive, discordEnabled, activeStrategy != s, operation == nil, !state.isBusy else { return }
+        operation = Task {
+            do {
+                try await engine.setStrategy(s)
+                await engine.flushDNS()
+                activeStrategy = s
+                await verify()
+            } catch {
+                if !Task.isCancelled { await fail("\(error)") }
+            }
+            operation = nil
+        }
+    }
+
+    // MARK: Güncelleme
+
+    private var lastUpdateCheck: Date? { defaults.object(forKey: "SonGuncellemeDenetimi") as? Date }
+
+    func checkForUpdatesIfDue() {
+        guard checkUpdates, updateChecker.isConfigured, UpdateChecker.isDue(lastCheck: lastUpdateCheck) else { return }
+        checkForUpdates(manual: false)
+    }
+
+    /// manual: Ayarlar'daki "Şimdi denetle"; sonuç her durumda kullanıcıya yazılır.
+    func checkForUpdates(manual: Bool) {
+        guard !checkingUpdate, updateChecker.isConfigured, manual || checkUpdates else { return }
+        checkingUpdate = true
+        if manual { updateStatus = nil }
+        let checker = updateChecker
+        Task {
+            defer { checkingUpdate = false }
+            do {
+                let info = try await checker.latest()
+                defaults.set(Date(), forKey: "SonGuncellemeDenetimi")
+                if UpdateChecker.isNewer(info.version, than: Gecit.appVersion) {
+                    if availableUpdate?.version != info.version { AppLog.write("yeni sürüm var: \(info.version)") }
+                    availableUpdate = info
+                    updateStatus = "Yeni sürüm var: \(info.version)"
+                } else {
+                    availableUpdate = nil
+                    updateStatus = "Güncelsin (\(Gecit.appVersion))."
+                }
+            } catch {
+                // Otomatik denetimde sessiz kalınır; ağ yoksa ertesi denemede tekrar sorulur.
+                if manual { updateStatus = "Denetlenemedi: \(error is UpdateChecker.Failure ? "\(error)" : error.localizedDescription)" }
+                AppLog.write("güncelleme denetlenemedi: \(error)")
+            }
+        }
+    }
+
+    /// Ana ekrandaki şeridin "Sonra"sı: bu sürüm için şerit bir daha gösterilmez (Ayarlar'da kalır).
+    func dismissUpdate() {
+        guard let v = availableUpdate?.version else { return }
+        defaults.set(v, forKey: "GecilenSurum")
+        objectWillChange.send()
+    }
+
+    var showUpdateBanner: Bool {
+        guard let v = availableUpdate?.version else { return false }
+        return defaults.string(forKey: "GecilenSurum") != v
+    }
+
+    func openUpdatePage() {
+        guard let url = availableUpdate?.pageURL else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     // MARK: Helper
 
     private func ensureHelper() async throws {
@@ -487,7 +638,8 @@ final class AppModel: ObservableObject {
     /// "Ağ ayarlarını onar": removes only settings that point at this app's PAC URL,
     /// and kills stray engine processes from earlier runs.
     func repair() {
-        guard !recovering, operation == nil, !state.isBusy else { return }
+        // Onarım sahipsiz motorları durdurur; taramanın geçici motoru da bunlardan sayılırdı.
+        guard !recovering, operation == nil, !state.isBusy, !scanning else { return }
         if state.isActive { stop(); return }
         operation = Task {
             defer { operation = nil }
@@ -696,6 +848,19 @@ extension AppModel {
         self.trials = trials
         self.activeStrategy = activeStrategy
         self.helperInstalled = helperInstalled
+    }
+
+    /// Yalnızca geliştirme önizlemesi: "Ağımı Tara" ekranını sahte bir sonuçla çizer.
+    func setPreviewUpdate(_ info: ReleaseInfo?, status: String? = nil) {
+        availableUpdate = info
+        updateStatus = status
+    }
+
+    func setPreviewScan(_ report: NetworkScanReport?, scanning: Bool = false, step: String = "", progress: Double = 0) {
+        scanReport = report
+        self.scanning = scanning
+        scanStep = step
+        scanProgress = progress
     }
 }
 #endif

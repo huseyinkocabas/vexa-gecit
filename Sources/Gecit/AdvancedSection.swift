@@ -8,13 +8,25 @@ import GecitCore
 struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
     let back: (() -> Void)?
+    @State private var showScan = false
 
     var body: some View {
+        if showScan {
+            NetworkScanScreen(back: { withAnimation(.easeInOut(duration: 0.22)) { showScan = false } }, inPanel: back == nil)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+        } else {
+            settings
+                .transition(.move(edge: .leading).combined(with: .opacity))
+        }
+    }
+
+    private var settings: some View {
         VStack(spacing: 0) {
             if let back { ScreenHeader(title: "Ayarlar", back: back) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     startup
+                    scan
                     if model.state.isActive {
                         Label("Profil ve DNS ayarları bağlantı kapalıyken değiştirilebilir.", systemImage: "lock")
                             .font(.system(size: 11))
@@ -25,6 +37,7 @@ struct SettingsScreen: View {
                     dns
                     if !model.trials.isEmpty { trials }
                     if let health = model.health { stats(health) }
+                    updates
                     logging
                     helper
                 }
@@ -56,6 +69,39 @@ struct SettingsScreen: View {
                 ))
                 .toggleStyle(GreenSwitchStyle(width: 32, height: 19))
             }
+        }
+    }
+
+    private var scanFootnote: String {
+        if let report = model.scanReport {
+            let names = report.services.map { s in
+                "\(s.service.title): \(s.dns.isBlocking || s.direct.isBlocking ? "engelli" : (s.dns == .correct && s.direct == .open ? "engel yok" : "belirsiz"))"
+            }
+            return "Son tarama \(report.date.formatted(date: .omitted, time: .shortened)) · " + names.joined(separator: " · ")
+        }
+        return "Ağının Discord ve Roblox'u nasıl engellediğini ve hangi profilin çalıştığını ölçer."
+    }
+
+    private var scan: some View {
+        GroupSection(title: "AĞ TARAMASI", footnote: scanFootnote) {
+            Button { withAnimation(.easeInOut(duration: 0.22)) { showScan = true } } label: {
+                GroupRow(last: true) {
+                    Label {
+                        Text("Ağımı Tara")
+                    } icon: {
+                        Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.secondary).frame(width: 16)
+                    }
+                } trailing: {
+                    HStack(spacing: 6) {
+                        if model.scanning { ProgressView().controlSize(.small) }
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -138,6 +184,42 @@ struct SettingsScreen: View {
             Text(title)
         } trailing: {
             Text(value).font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+
+    private var updatesFootnote: String {
+        guard model.updateCheckConfigured else {
+            return "Güncelleme denetimi, uygulama GitHub'da yayınlanınca çalışır."
+        }
+        var text = "Günde bir kez GitHub'a en son sürüm sorulur; hesap ya da cihaz bilgisi gönderilmez. İndirme ve kurulum sende."
+        if let status = model.updateStatus { text = status + " " + text }
+        return text
+    }
+
+    private var updates: some View {
+        GroupSection(title: "GÜNCELLEMELER", footnote: updatesFootnote) {
+            GroupRow {
+                Text("Güncellemeleri denetle")
+            } trailing: {
+                Toggle("Güncellemeleri denetle", isOn: $model.checkUpdates)
+                    .toggleStyle(GreenSwitchStyle(width: 32, height: 19))
+                    .disabled(!model.updateCheckConfigured)
+            }
+            GroupRow(last: true) {
+                Text("Sürüm \(Gecit.appVersion)")
+            } trailing: {
+                if let update = model.availableUpdate {
+                    Button("\(update.version) sürümünü indir") { model.openUpdatePage() }
+                        .buttonStyle(PillStyle(prominent: true, compact: true))
+                } else {
+                    HStack(spacing: 6) {
+                        if model.checkingUpdate { ProgressView().controlSize(.small) }
+                        Button("Şimdi denetle") { model.checkForUpdates(manual: true) }
+                            .buttonStyle(PillStyle(prominent: false, compact: true))
+                            .disabled(!model.updateCheckConfigured || model.checkingUpdate)
+                    }
+                }
+            }
         }
     }
 

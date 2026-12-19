@@ -101,11 +101,16 @@ struct HomeScreen: View {
             Spacer(minLength: 0)
 
             // Not yalnızca varken yer kaplar; altında 24 pt logo için nefes payı bırakılır.
+            // Yeni sürüm şeridi aynı yeri kullanır; not varken (geçici bilgi) not öncelikli.
             if model.note != nil {
                 noteLine
                     .frame(height: 34)
                     .padding(.horizontal, 22)
                     .padding(.bottom, 14)
+            } else if model.showUpdateBanner {
+                UpdateBanner()
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
             }
 
             HStack {

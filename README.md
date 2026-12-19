@@ -26,6 +26,10 @@
 shasum -a 256 -c Gecit-<sürüm>-universal.sha256
 ```
 
+### Güncelleme
+
+Yeni sürüm çıkınca Geçit'in ana ekranında **Yeni sürüm** şeridi görünür. **İndir**'e basınca bu sayfadaki sürüm açılır. Yeni DMG'deki Geçit'i Applications'taki eskisinin üzerine sürükle. Uygulama her sürümde yeniden imzalandığı için ilk **Başlat**'ta yardımcı servis için bir kez daha yönetici onayı istenir. Denetimi **Ayarlar → Güncellemeler**'den kapatabilirsin.
+
 ## Test durumu
 
 | Ne | Sonuç | Tarih |
@@ -49,8 +53,8 @@ macOS için başka DPI aşma araçları da var. Çoğu hazır bir motoru (SpoofD
 | **Roblox** | Proxy yalnızca Geçit'in açtığı Roblox Player sürecine verilir, diğer uygulamalar etkilenmez. |
 | **Profil seçimi** | Ağında çalışan yöntemi kendisi bulur ve her ağ için hatırlar. Uykudan uyanınca ve ağ değişince kendini toparlar. |
 | **Güvenlik** | Yönetici yetkili yardımcı servis yalnızca imzası kurulumda sabitlenen Geçit uygulamasından komut alır. Motorun kontrol uç noktaları rastgele bir anahtar ister. |
-| **Gizlilik** | Telemetri, hesap ve uzak sunucu yok. Tanılama kayıtlarına parola, çerez ve oturum anahtarı yazılmaz. |
-| **Testler** | 78 otomatik test, her değişiklikte GitHub'da çalışır. |
+| **Gizlilik** | Telemetri, hesap ve uzak sunucu yok. Tek dış istek, günde bir kez GitHub'a sorulan "en son sürüm hangisi?" sorusudur; Ayarlar'dan kapatılabilir. Tanılama kayıtlarına parola, çerez ve oturum anahtarı yazılmaz. |
+| **Testler** | 93 otomatik test, her değişiklikte GitHub'da çalışır. |
 
 Sınırları da açık: Geçit UDP trafiğini taşımaz. Roblox oyun trafiği ve Discord ses akışı doğrudan gider. Ağın UDP'yi de engelliyorsa Geçit bu engeli aşmaz.
 

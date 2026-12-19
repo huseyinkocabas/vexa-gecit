@@ -5,6 +5,10 @@ public enum Gecit {
     public static let appVersion = "0.3.1"
     public static let bundleID = "com.huseyinkocabas.gecit"
 
+    /// Güncelleme denetiminin baktığı GitHub deposu, "kullanıcıadı/depo" biçiminde.
+    /// Boşken denetim yapılmaz; depo yayınlanınca yalnızca bu satır doldurulur.
+    public static let releasesRepository = ""
+
     /// Engine listens only on loopback; the PAC file and the proxy share one port.
     public static let loopbackHost = "127.0.0.1"
     public static let defaultPort: UInt16 = 47321

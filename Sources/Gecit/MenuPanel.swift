@@ -138,6 +138,12 @@ struct PanelStatusTab: View {
 
             Spacer(minLength: 0)
 
+            if model.showUpdateBanner {
+                UpdateBanner()
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+            }
+
             HStack {
                 Button("Pencereyi aç") { MainWindow.open(fallback: openWindow) }
                 .frame(maxWidth: .infinity, alignment: .leading)

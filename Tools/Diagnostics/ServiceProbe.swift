@@ -13,6 +13,25 @@ struct ServiceProbe {
             await nativeSmoke()
             return
         }
+        if arguments.dropFirst() == ["--scan"] {
+            await scan()
+            return
+        }
+        if arguments.count == 3, arguments[1] == "--update-check" {
+            // Yalnızca okuma: GitHub'dan en son sürümü sorar, hiçbir şey indirmez.
+            do {
+                let info = try await UpdateChecker(repository: arguments[2]).latest()
+                print("en son sürüm: \(info.version) (\(info.name))\nsayfa: \(info.pageURL.absoluteString)\nbu sürümden yeni mi (\(Gecit.appVersion)): \(UpdateChecker.isNewer(info.version, than: Gecit.appVersion))")
+            } catch {
+                print("denetlenemedi: \(error)")
+                exit(1)
+            }
+            return
+        }
+        if arguments.dropFirst() == ["--tls-check"] {
+            await tlsCheck()
+            return
+        }
         if arguments.dropFirst() == ["--roblox-logs"] {
             do {
                 let events = RobloxLogReader().latestSnapshot()
@@ -29,7 +48,7 @@ struct ServiceProbe {
         } else if arguments.count == 1 {
             strategy = .tlsRecordSNI
         } else {
-            print("Kullanım: gecit-probe [--roblox-logs | --native-smoke | --strategy \(Strategy.allCases.map(\.rawValue).joined(separator: "|"))]")
+            print("Kullanım: gecit-probe [--scan | --tls-check | --roblox-logs | --native-smoke | --strategy \(Strategy.allCases.map(\.rawValue).joined(separator: "|"))]")
             exit(2)
         }
         let binary = URL(fileURLWithPath: arguments[0]).standardizedFileURL
@@ -60,6 +79,40 @@ struct ServiceProbe {
         }
         engine.stop()
         exit(passed ? 0 : 1)
+    }
+
+    /// "Ağımı Tara" ile aynı ölçümler; sistem ayarlarına dokunmaz. Adresler ekrana yazılır, dosyaya yazılmaz.
+    @MainActor private static func scan() async {
+        let binary = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+            .deletingLastPathComponent().appendingPathComponent("gecit-engine")
+        let started = Date()
+        let report = await NetworkScanner(engineBinary: binary, provider: .cloudflare).run(services: [.discord, .roblox]) { step, fraction in
+            print(String(format: "[%3.0f%%] %@", fraction * 100, step))
+        }
+        let h = report.health
+        print("--- ağ sağlığı (\(Int(Date().timeIntervalSince(started))) sn) ---")
+        print("arayüz: \(h.interface ?? "-")  ipv6: \(h.hasIPv6)")
+        print("internet: \(h.internet.title)  gecikme: \(h.latencyMs.map { "\($0) ms" } ?? "-")  sistem dns: \(h.systemDNSMs.map { "\($0) ms" } ?? "yanıt yok")  şifreli dns: \(h.encryptedDNS.title)")
+        for s in report.services {
+            print("--- \(s.service.title) ---")
+            print("sistem dns: \(s.systemAddresses)  şifreli dns: \(s.encryptedAddresses)")
+            print("dns: \(s.dns.title)  doğrudan: \(s.direct.title)  (\(s.directDetail))")
+            for r in s.profiles { print("  \(r.strategy.rawValue): \(r.passed)/\(r.total) \(r.latency.map { "\($0) ms" } ?? "")") }
+            print("öneri: \(s.recommended?.title ?? "-")")
+            print("özet: \(s.summary)")
+        }
+        if let e = report.engineError { print("motor hatası: \(e)") }
+        print("günlük satırı: \(report.logLine)")
+    }
+
+    /// Bağlantı sınıflandırmasının kendisini dener: doğru ad, yanlış ad ve kapalı port.
+    @MainActor private static func tlsCheck() async {
+        let ip = NetworkScanner.getaddrinfoV4("www.apple.com").0?.first ?? "17.253.144.10"
+        let good = await NetworkScanner.connect(ip: ip, port: 443, tlsName: "www.apple.com", timeout: 5)
+        let wrong = await NetworkScanner.connect(ip: ip, port: 443, tlsName: "example.org", timeout: 5)
+        let closed = await NetworkScanner.connect(ip: "127.0.0.1", port: 9, tlsName: nil, timeout: 3)
+        let blackhole = await NetworkScanner.connect(ip: "10.255.255.1", port: 443, tlsName: nil, timeout: 3)
+        print("doğru ad: \(good)\nyanlış ad: \(wrong)\nkapalı port: \(closed)\nyanıtsız adres: \(blackhole)")
     }
 
     /// Explicit diagnostic action: briefly launches a fresh Player, observes only

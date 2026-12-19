@@ -20,6 +20,8 @@ enum Onizleme {
         var panel: PanelTab? = nil
         var discord = true
         var roblox = true
+        /// Verilirse Ayarlar yerine doğrudan "Ağımı Tara" ekranı çizilir (yükseklik pt).
+        var scanHeight: CGFloat? = nil
         var configure: (AppModel) -> Void
     }
 
@@ -77,6 +79,39 @@ enum Onizleme {
             Scenario(name: "p08-tanilama-kismi", panel: .diagnostics) {
                 $0.setPreviewState(.partial, report: report(discordOK: true, roblox: true, robloxPartial: true), connectedSince: started)
             },
+            Scenario(name: "t01-tarama-giris", scanHeight: 560) { $0.setPreviewState(.off, report: nil) },
+            Scenario(name: "t02-taraniyor", scanHeight: 560) {
+                $0.setPreviewState(.off, report: nil)
+                $0.setPreviewScan(nil, scanning: true, step: "Profil deneniyor: TLS kayıt bölme (baş)", progress: 0.46)
+            },
+            Scenario(name: "t03-sonuc", scanHeight: 560) {
+                $0.setPreviewState(.off, report: nil)
+                $0.setPreviewScan(scanReport)
+            },
+            Scenario(name: "t04-sonuc-tamami", scanHeight: 1500) {
+                $0.setPreviewState(.off, report: nil)
+                $0.setPreviewScan(scanReport)
+            },
+            Scenario(name: "t05-sonuc-panel", panel: .settings, scanHeight: 560) {
+                $0.setPreviewState(.off, report: nil)
+                $0.setPreviewScan(scanReport)
+            },
+            Scenario(name: "u01-yeni-surum", roblox: false) {
+                $0.setPreviewState(.off, report: nil)
+                $0.setPreviewUpdate(update, status: "Yeni sürüm var: 0.3.2")
+            },
+            Scenario(name: "u02-yeni-surum-panel", panel: .status, roblox: false) {
+                $0.setPreviewState(.verified, report: report(discordOK: true, roblox: false), connectedSince: started)
+                $0.setPreviewUpdate(update, status: "Yeni sürüm var: 0.3.2")
+            },
+            Scenario(name: "u03-ayarlar-guncelleme", screen: .settings, roblox: false) {
+                $0.setPreviewState(.off, report: nil)
+                $0.setPreviewUpdate(update, status: "Yeni sürüm var: 0.3.2")
+            },
+            Scenario(name: "t06-ayarlar-satiri", screen: .settings) {
+                $0.setPreviewState(.off, report: nil)
+                $0.setPreviewScan(scanReport)
+            },
         ]
         for dark in [true, false] {
             for scenario in scenarios {
@@ -85,7 +120,16 @@ enum Onizleme {
                 model.robloxEnabled = scenario.roblox
                 scenario.configure(model)
                 let file = url.appendingPathComponent("\(scenario.name)-\(dark ? "koyu" : "acik").png")
-                if let tab = scenario.panel {
+                if let height = scenario.scanHeight {
+                    let inPanel = scenario.panel != nil
+                    let view = ZStack(alignment: .top) {
+                        Palette.window
+                        NetworkScanScreen(back: {}, inPanel: inPanel).padding(.top, inPanel ? 12 : 0)
+                    }
+                    .frame(width: 360, height: height)
+                    .ignoresSafeArea()
+                    render(view.environmentObject(model), dark: dark, panel: inPanel, height: height, to: file)
+                } else if let tab = scenario.panel {
                     render(PanelView(initialTab: tab).environmentObject(model), dark: dark, panel: true, to: file)
                 } else {
                     render(MainView(initialScreen: scenario.screen).environmentObject(model), dark: dark, to: file)
@@ -96,8 +140,8 @@ enum Onizleme {
         exit(0)
     }
 
-    private static func render<V: View>(_ view: V, dark: Bool, panel: Bool = false, to file: URL) {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 560),
+    private static func render<V: View>(_ view: V, dark: Bool, panel: Bool = false, height: CGFloat = 560, to file: URL) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: height),
                               styleMask: panel ? [.borderless] : [.titled, .closable, .miniaturizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
@@ -106,7 +150,7 @@ enum Onizleme {
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = NSHostingView(rootView: view)
         // Gerçek pencerede olduğu gibi başlık alanı içeriğin parçasıdır: çerçeve tam 360 × 560.
-        window.setFrame(NSRect(x: -4000, y: -4000, width: 360, height: 560), display: true)
+        window.setFrame(NSRect(x: -4000, y: -4000, width: 360, height: height), display: true)
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
         guard let frame = panel ? window.contentView : window.contentView?.superview,
@@ -114,6 +158,29 @@ enum Onizleme {
         frame.cacheDisplay(in: frame.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: file)
         window.orderOut(nil)
+    }
+
+    private static let update = ReleaseInfo(version: "0.3.2", name: "Geçit 0.3.2",
+                                            pageURL: URL(string: "https://github.com/ornek/gecit/releases/tag/v0.3.2")!)
+
+    /// 20 Aralık 2026'daki gerçek taramanın değerleri (adresler örnek).
+    private static var scanReport: NetworkScanReport {
+        let block = ["195.175.254.2"]
+        func profiles(_ total: Int, _ ms: [Int?], dnsOnly: Int) -> [StrategyResult] {
+            [StrategyResult(strategy: .tlsRecordSNI, passed: total, total: total, latency: ms[0]),
+             StrategyResult(strategy: .tlsRecordFirst, passed: total, total: total, latency: ms[1]),
+             StrategyResult(strategy: .tlsRecordSNITCP, passed: total, total: total, latency: ms[2]),
+             StrategyResult(strategy: .dnsOnly, passed: dnsOnly, total: total, latency: dnsOnly > 0 ? ms[3] : nil)]
+        }
+        let discord = ServiceScan(service: .discord, systemAddresses: block, encryptedAddresses: ["162.159.138.232"],
+                                  dns: .wrongAddress, direct: .dpi, directDetail: "TCP: bağlandı (13 ms) · TLS: bağlantı kesildi",
+                                  profiles: profiles(4, [141, 93, 102, nil], dnsOnly: 0), recommended: .tlsRecordFirst)
+        let roblox = ServiceScan(service: .roblox, systemAddresses: block, encryptedAddresses: ["128.116.13.3"],
+                                 dns: .wrongAddress, direct: .dpi, directDetail: "TCP: bağlandı (65 ms) · TLS: bağlantı kesildi",
+                                 profiles: profiles(5, [389, 338, 310, 323], dnsOnly: 1), recommended: .tlsRecordFirst)
+        let health = HealthScan(interface: "en0", hasIPv6: false, internet: .connected(ms: 129), latencyMs: 14,
+                                systemDNSMs: 34, provider: .cloudflare, encryptedDNS: .connected(ms: 67))
+        return NetworkScanReport(date: Date(), networkKey: "onizleme", health: health, services: [discord, roblox], engineError: nil)
     }
 
     private static var health: EngineHealth? {
