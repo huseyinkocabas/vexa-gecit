@@ -54,7 +54,7 @@ enum Onizleme {
             },
             Scenario(name: "10-not", roblox: false) {
                 $0.setPreviewState(.verified, report: report(discordOK: true, roblox: false), connectedSince: started,
-                                   note: "Discord Geçit ile açıldı. Geçit'i durdurursan Discord doğrudan bağlantıya döner.")
+                                   note: "Discord Vexa Geçit ile açıldı. Vexa Geçit'i durdurursan Discord doğrudan bağlantıya döner.")
             },
             Scenario(name: "p01-kapali", panel: .status, roblox: false) { $0.setPreviewState(.off, report: nil) },
             Scenario(name: "p02-baglaniyor", panel: .status) { $0.setPreviewState(.verifying, report: nil) },
@@ -74,7 +74,7 @@ enum Onizleme {
             },
             Scenario(name: "p07-kismi-not", panel: .status) {
                 $0.setPreviewState(.partial, report: report(discordOK: true, roblox: true, robloxPartial: true), connectedSince: started,
-                                   note: "Discord Geçit ile açıldı. Geçit'i durdurursan Discord doğrudan bağlantıya döner.")
+                                   note: "Discord Vexa Geçit ile açıldı. Vexa Geçit'i durdurursan Discord doğrudan bağlantıya döner.")
             },
             Scenario(name: "p08-tanilama-kismi", panel: .diagnostics) {
                 $0.setPreviewState(.partial, report: report(discordOK: true, roblox: true, robloxPartial: true), connectedSince: started)
@@ -160,7 +160,7 @@ enum Onizleme {
         window.orderOut(nil)
     }
 
-    private static let update = ReleaseInfo(version: "0.3.2", name: "Geçit 0.3.2",
+    private static let update = ReleaseInfo(version: "0.3.2", name: "Vexa Geçit 0.3.2",
                                             pageURL: URL(string: "https://github.com/ornek/gecit/releases/tag/v0.3.2")!)
 
     /// 20 Aralık 2026'daki gerçek taramanın değerleri (adresler örnek).

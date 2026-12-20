@@ -89,7 +89,7 @@ public struct UpdateChecker: Sendable {
         let expectedPrefix = "/\(repository)/releases/".lowercased()
         guard url.scheme == "https", url.host?.lowercased() == "github.com",
               url.path.lowercased().hasPrefix(expectedPrefix) else { return nil }
-        let name = (obj["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Geçit \(version)"
+        let name = (obj["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Vexa Geçit \(version)"
         return ReleaseInfo(version: version, name: String(name.prefix(80)), pageURL: url)
     }
 

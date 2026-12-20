@@ -7,7 +7,7 @@ public enum RobloxNativeState: String, Sendable {
     case idle, unavailable, starting, restartRequired, launched, proxyObserved, bypass, failed
     public var title: String {
         switch self {
-        case .idle: "Uygulama henüz Geçit ile başlatılmadı"
+        case .idle: "Uygulama henüz Vexa Geçit ile başlatılmadı"
         case .unavailable: "Roblox Player kurulu bulunamadı"
         case .starting: "Roblox uygulaması başlatılıyor"
         case .restartRequired: "Açık Roblox için yeniden başlatma gerekiyor"
@@ -78,7 +78,7 @@ public final class RobloxNativeController: ObservableObject {
                 state = .launched
             } catch {
                 state = .failed
-                message = "Roblox köprüsü etkinleştirilemedi. Roblox'u kapatıp Geçit ile yeniden açın."
+                message = "Roblox köprüsü etkinleştirilemedi. Roblox'u kapatıp Vexa Geçit ile yeniden açın."
             }
             return
         }
@@ -89,7 +89,7 @@ public final class RobloxNativeController: ObservableObject {
         // An already running process ignores new launch environment variables.
         guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.roblox.RobloxPlayer").isEmpty else {
             state = .restartRequired
-            message = "Açık Roblox'un ortamı değiştirilemez. Roblox'tan normal biçimde çıkıp 'Roblox'u Geçit ile aç'a basın."
+            message = "Açık Roblox'un ortamı değiştirilemez. Roblox'tan normal biçimde çıkıp 'Roblox'u Vexa Geçit ile aç'a basın."
             return
         }
         state = .starting

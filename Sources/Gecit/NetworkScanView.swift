@@ -42,7 +42,7 @@ struct NetworkScanScreen: View {
             GroupSection(title: "NE YAPAR") {
                 infoRow("antenna.radiowaves.left.and.right", "Ağ sağlığı", "İnternet, gecikme, DNS")
                 infoRow("shield.lefthalf.filled", "Engel türü", "DNS ve DPI")
-                infoRow("slider.horizontal.3", "Çalışan profil", "Geçit profilleri tek tek", last: true)
+                infoRow("slider.horizontal.3", "Çalışan profil", "Vexa Geçit profilleri tek tek", last: true)
             }
             Text("Profiller geçici, ayrı bir motorla denenir. Sistem ayarlarına ve açık bağlantına dokunulmaz. Birkaç saniye sürer.")
                 .font(.system(size: 11))
@@ -188,7 +188,7 @@ struct NetworkScanScreen: View {
                 .help(p.strategy.detail)
             }
             if s.profiles.isEmpty {
-                valueRow("Geçit profilleri", "Denenmedi", good: nil, last: true)
+                valueRow("Vexa Geçit profilleri", "Denenmedi", good: nil, last: true)
             }
         }
     }

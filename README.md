@@ -16,7 +16,7 @@
 ## İndir ve kur
 
 1. [Releases](../../releases) sayfasından `Vexa-Gecit-<sürüm>-universal.dmg` dosyasını indir.
-2. DMG'yi aç ve **Geçit**'i **Applications** klasörüne sürükle.
+2. DMG'yi aç ve **Vexa Geçit**'i **Applications** klasörüne sürükle.
 3. Geçit'i ilk kez açtığında macOS uyarı verir, çünkü uygulama Apple tarafından onaylanmış (notarize) değildir. **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünde Geçit için **Yine de Aç**'a bas.
 4. **Başlat**'a bas. İlk seferde yardımcı servisi kurmak için bir kez yönetici onayı istenir.
 
@@ -125,9 +125,9 @@ bash Scripts/test.sh
 bash Scripts/build-app.sh
 ```
 
-Çıktılar: `build/Geçit.app` ve `dist/` klasöründe `Vexa-Gecit-0.3.1-universal.zip`, `Vexa-Gecit-0.3.1-universal.dmg` ile ikisinin SHA-256 özetini içeren `Vexa-Gecit-0.3.1-universal.sha256`. Varsayılan derleme Universal 2'dir (arm64 + x86_64). Daha hızlı yerel derleme için `GECIT_ARCH=arm64 bash Scripts/build-app.sh` kullanılır. Paket yerel ad-hoc imzalıdır; Developer ID imzası ve notarization yoktur. Network Extension yetkisi gerektirmez.
+Çıktılar: `build/Vexa Geçit.app` ve `dist/` klasöründe `Vexa-Gecit-0.3.1-universal.zip`, `Vexa-Gecit-0.3.1-universal.dmg` ile ikisinin SHA-256 özetini içeren `Vexa-Gecit-0.3.1-universal.sha256`. Varsayılan derleme Universal 2'dir (arm64 + x86_64). Daha hızlı yerel derleme için `GECIT_ARCH=arm64 bash Scripts/build-app.sh` kullanılır. Paket yerel ad-hoc imzalıdır; Developer ID imzası ve notarization yoktur. Network Extension yetkisi gerektirmez.
 
-Geçit çalışırken `build/Geçit.app` yeniden derlenirse çalışan kopya diskte değişir. Önce ⌘Q ile tam çıkış yapın.
+Geçit çalışırken `build/Vexa Geçit.app` yeniden derlenirse çalışan kopya diskte değişir. Önce ⌘Q ile tam çıkış yapın.
 
 Sistem ayarlarını değiştirmeyen kontroller:
 

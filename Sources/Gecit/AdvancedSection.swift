@@ -54,8 +54,8 @@ struct SettingsScreen: View {
     private var startupFootnote: String {
         if let error = model.launchAtLoginError { return error }
         return model.launchAtLogin
-            ? "Geçit, Mac açıldığında kendiliğinden açılır. Bağlantı için Başlat'a basman gerekir."
-            : "Kapalıyken Geçit'i kendin açarsın."
+            ? "Vexa Geçit, Mac açıldığında kendiliğinden açılır. Bağlantı için Başlat'a basman gerekir."
+            : "Kapalıyken Vexa Geçit'i kendin açarsın."
     }
 
     private var startup: some View {

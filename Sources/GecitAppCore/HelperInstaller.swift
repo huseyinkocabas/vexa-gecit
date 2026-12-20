@@ -105,7 +105,7 @@ public enum HelperInstaller {
 
     public static func install(helperBinary: URL) throws {
         guard let appHash = selfCDHash(), appHash.count == 40 else {
-            throw Failure.script("Uygulamanın imzası okunamadı; yardımcı yalnızca imzalı Geçit'e bağlanır.")
+            throw Failure.script("Uygulamanın imzası okunamadı; yardımcı yalnızca imzalı Vexa Geçit'e bağlanır.")
         }
         guard let helperHash = cdhash(path: helperBinary), helperHash.count == 40 else {
             throw Failure.script("Yardımcı ikilisinin imzası okunamadı.")
@@ -113,7 +113,7 @@ public enum HelperInstaller {
         try runPrivileged(
             installCommands(helperSource: helperBinary.path, expectedHelperCDHash: helperHash,
                             plist: launchdPlist(uid: getuid(), clientCDHash: appHash)),
-            prompt: "Geçit, Discord trafiğini yönlendirmek için küçük bir yardımcı servis kuracak. Bu yalnızca bir kez istenir."
+            prompt: "Vexa Geçit, Discord trafiğini yönlendirmek için küçük bir yardımcı servis kuracak. Bu yalnızca bir kez istenir."
         )
         // launchd starts it asynchronously; wait briefly for the socket.
         for _ in 0..<50 {
@@ -136,6 +136,6 @@ public enum HelperInstaller {
         if !reverted && systemPACIsOwned() {
             throw Failure.script("Ağ ayarları geri alınamadı; yardımcı kaldırılmadı. Önce 'Ağ ayarlarını onar'ı deneyin.")
         }
-        try runPrivileged(uninstallCommands(), prompt: "Geçit yardımcı servisini kaldırmak için onay gerekiyor.")
+        try runPrivileged(uninstallCommands(), prompt: "Vexa Geçit yardımcı servisini kaldırmak için onay gerekiyor.")
     }
 }

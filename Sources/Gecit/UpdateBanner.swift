@@ -24,7 +24,7 @@ struct UpdateBanner: View {
                 Spacer(minLength: 4)
                 Button("İndir") { model.openUpdatePage() }
                     .buttonStyle(PillStyle(prominent: true, compact: true))
-                    .help("GitHub'daki sürüm sayfasını açar. Yeni Geçit'i Uygulamalar'daki eskisinin üzerine sürükle; ilk Başlat'ta yardımcı servis için bir kez yönetici onayı istenir.")
+                    .help("GitHub'daki sürüm sayfasını açar. Yeni Vexa Geçit'i Uygulamalar'daki eskisinin üzerine sürükle; ilk Başlat'ta yardımcı servis için bir kez yönetici onayı istenir.")
                 Button { model.dismissUpdate() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .bold))

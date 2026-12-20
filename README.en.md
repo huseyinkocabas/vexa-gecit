@@ -18,7 +18,7 @@ Geçit was built for the Discord and Roblox blocks in Türkiye. Its interface is
 ## Download and install
 
 1. Download `Vexa-Gecit-<version>-universal.dmg` from the [Releases](../../releases) page.
-2. Open the DMG and drag **Geçit** into **Applications**.
+2. Open the DMG and drag **Vexa Geçit** into **Applications**.
 3. macOS warns you the first time you open Geçit, because the app is not notarized by Apple. Go to **System Settings → Privacy & Security** and choose **Open Anyway** for Geçit.
 4. Press **Başlat** (Start). The first time, macOS asks once for administrator approval to install the helper service.
 
@@ -67,7 +67,7 @@ bash Scripts/test.sh
 bash Scripts/build-app.sh
 ```
 
-The output is `build/Geçit.app`, plus `Vexa-Gecit-<version>-universal.zip`, `Vexa-Gecit-<version>-universal.dmg` and `Vexa-Gecit-<version>-universal.sha256` in `dist/`. The default build is Universal 2 (arm64 + x86_64). For a quicker local build, use `GECIT_ARCH=arm64 bash Scripts/build-app.sh`. The package is ad hoc signed; there is no Developer ID signature or notarization.
+The output is `build/Vexa Geçit.app`, plus `Vexa-Gecit-<version>-universal.zip`, `Vexa-Gecit-<version>-universal.dmg` and `Vexa-Gecit-<version>-universal.sha256` in `dist/`. The default build is Universal 2 (arm64 + x86_64). For a quicker local build, use `GECIT_ARCH=arm64 bash Scripts/build-app.sh`. The package is ad hoc signed; there is no Developer ID signature or notarization.
 
 The full technical documentation (network paths, diagnostics, Roblox details) is in the [Turkish README](README.md).
 

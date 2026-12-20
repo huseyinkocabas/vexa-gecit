@@ -48,7 +48,7 @@ struct DiagnosticsScreen: View {
                         coverageRow("mic", "Ses ve görüntü", model.discordEnabled ? "UDP doğrudan" : "Kapalı",
                                     help: "Ses sunucusunun adresi motor üzerinden alınır; ses akışı (UDP) doğrudan gider.")
                         if model.robloxEnabled {
-                            coverageRow("gamecontroller", "Roblox uygulaması", "Geçit ile açılınca")
+                            coverageRow("gamecontroller", "Roblox uygulaması", "Vexa Geçit ile açılınca")
                         }
                         coverageRow("arrow.left.arrow.right", "Diğer siteler", "Doğrudan", last: true)
                     }
@@ -88,8 +88,8 @@ struct DiagnosticsScreen: View {
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text(model.state.isActive
-                 ? "Önce bağlantı kapatılır ve Geçit'in proxy ayarı geri alınır."
-                 : "Geçit'ten kalmış proxy ayarları geri alınır ve sahipsiz motor süreçleri durdurulur. Başka ayarlara dokunulmaz.")
+                 ? "Önce bağlantı kapatılır ve Vexa Geçit'in proxy ayarı geri alınır."
+                 : "Vexa Geçit'ten kalmış proxy ayarları geri alınır ve sahipsiz motor süreçleri durdurulur. Başka ayarlara dokunulmaz.")
         }
     }
 

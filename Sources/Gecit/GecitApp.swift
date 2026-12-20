@@ -7,7 +7,7 @@ struct GecitApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("Geçit", id: "main") {
+        Window("Vexa Geçit", id: "main") {
             MainView()
                 .environmentObject(delegate.model)
                 .modifier(CaptureOpenWindow())

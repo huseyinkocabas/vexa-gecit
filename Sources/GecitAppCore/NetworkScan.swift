@@ -252,7 +252,7 @@ public enum NetworkScanAnalysis {
                                recommended: Strategy?, profilesTried: Bool) -> String {
         let name = service.title
         if dns == .correct && direct == .open {
-            return "Engel yok: \(name)'a Geçit olmadan da ulaşılıyor."
+            return "Engel yok: \(name)'a Vexa Geçit olmadan da ulaşılıyor."
         }
         var reasons: [String] = []
         switch dns {
@@ -270,9 +270,9 @@ public enum NetworkScanAnalysis {
             ? "\(name) için engel türü belirlenemedi."
             : "\(name) bu ağda engelli: \(reasons.joined(separator: " ve "))."
         if let recommended {
-            text += " Geçit ile çalışıyor: \(recommended.title)."
+            text += " Vexa Geçit ile çalışıyor: \(recommended.title)."
         } else if profilesTried {
-            text += " Geçit profillerinin hiçbiri tüm kontrolleri geçmedi."
+            text += " Vexa Geçit profillerinin hiçbiri tüm kontrolleri geçmedi."
         }
         return text
     }

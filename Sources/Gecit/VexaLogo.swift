@@ -20,7 +20,7 @@ struct VexaLogo: View {
                 .frame(height: height)
                 .opacity(opacity)
                 .accessibilityLabel("Vexa Media")
-                .help("Geçit \(Gecit.appVersion) · Vexa Media")
+                .help("Vexa Geçit \(Gecit.appVersion)")
         }
     }
 

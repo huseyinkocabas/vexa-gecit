@@ -20,7 +20,7 @@ final class StatusBarController: NSObject {
         if let button = item.button {
             button.target = self
             button.action = #selector(toggle(_:))
-            button.setAccessibilityLabel("Geçit")
+            button.setAccessibilityLabel("Vexa Geçit")
         }
         stateWatch = model.$state
             .receive(on: RunLoop.main)
@@ -28,7 +28,7 @@ final class StatusBarController: NSObject {
     }
 
     private func setSymbol(_ name: String) {
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Geçit")
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Vexa Geçit")
         image?.isTemplate = true
         item.button?.image = image
     }

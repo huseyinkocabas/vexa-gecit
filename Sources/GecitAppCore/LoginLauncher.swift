@@ -23,7 +23,7 @@ public struct LoginLauncher: Sendable {
 
         public var errorDescription: String? {
             switch self {
-            case .notAnAppBundle(let path): "Geçit bir uygulama paketinden (.app) çalışmıyor: \(path)"
+            case .notAnAppBundle(let path): "Vexa Geçit bir uygulama paketinden (.app) çalışmıyor: \(path)"
             }
         }
     }

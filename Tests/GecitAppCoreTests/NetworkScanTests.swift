@@ -68,11 +68,11 @@ import GecitCore
 
     @Test func summaryExplainsBlockAndWorkingProfile() {
         #expect(NetworkScanAnalysis.summary(service: .discord, dns: .wrongAddress, direct: .dpi, recommended: .tlsRecordFirst, profilesTried: true)
-                == "Discord bu ağda engelli: DNS yanlış adres veriyor ve DPI bağlantıyı kesiyor. Geçit ile çalışıyor: TLS kayıt bölme (baş).")
+                == "Discord bu ağda engelli: DNS yanlış adres veriyor ve DPI bağlantıyı kesiyor. Vexa Geçit ile çalışıyor: TLS kayıt bölme (baş).")
         #expect(NetworkScanAnalysis.summary(service: .roblox, dns: .correct, direct: .open, recommended: .dnsOnly, profilesTried: true)
-                == "Engel yok: Roblox'a Geçit olmadan da ulaşılıyor.")
+                == "Engel yok: Roblox'a Vexa Geçit olmadan da ulaşılıyor.")
         #expect(NetworkScanAnalysis.summary(service: .discord, dns: .unknown, direct: .unknown, recommended: nil, profilesTried: true)
-                == "Discord için engel türü belirlenemedi. Geçit profillerinin hiçbiri tüm kontrolleri geçmedi.")
+                == "Discord için engel türü belirlenemedi. Vexa Geçit profillerinin hiçbiri tüm kontrolleri geçmedi.")
         #expect(NetworkScanAnalysis.summary(service: .discord, dns: .noAnswer, direct: .unknown, recommended: nil, profilesTried: false)
                 == "Discord bu ağda engelli: DNS yanıt vermiyor.")
     }

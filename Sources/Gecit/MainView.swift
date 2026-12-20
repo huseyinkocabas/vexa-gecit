@@ -135,7 +135,7 @@ struct HomeScreen: View {
             Button("Yeniden başlat") { model.openDiscord() }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Sesli görüşmelerin çalışması için Discord'un Geçit ile açılması gerekir. Açık olan Discord kapatılıp yeniden açılacak.")
+            Text("Sesli görüşmelerin çalışması için Discord'un Vexa Geçit ile açılması gerekir. Açık olan Discord kapatılıp yeniden açılacak.")
         }
     }
 
@@ -169,7 +169,7 @@ struct TitleBar: View {
 
     var body: some View {
         ZStack {
-            Text("Geçit")
+            Text("Vexa Geçit")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.secondary)
             HStack {
@@ -261,13 +261,13 @@ struct ServicesCard: View {
         VStack(spacing: 0) {
             ServiceRow(icon: "ellipsis.bubble", title: "Discord", status: model.discordRow,
                        isOn: $model.discordEnabled, openTitle: canOpenDiscord ? "Aç" : nil,
-                       openHelp: "Discord'u Geçit ile aç (sesli görüşme için gerekli)") {
+                       openHelp: "Discord'u Vexa Geçit ile aç (sesli görüşme için gerekli)") {
                 if AppModel.discordRunning { confirmDiscordRestart = true } else { model.openDiscord() }
             }
             Divider().padding(.leading, 58)
             ServiceRow(icon: "gamecontroller", title: "Roblox", status: model.robloxRow,
                        isOn: $model.robloxEnabled, openTitle: canOpenRoblox ? "Aç" : nil,
-                       openHelp: "Roblox'u Geçit ile aç") {
+                       openHelp: "Roblox'u Vexa Geçit ile aç") {
                 model.openRoblox()
             }
         }
@@ -381,7 +381,7 @@ struct ScreenHeader: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Geçit")
+            Text("Vexa Geçit")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(height: 28)

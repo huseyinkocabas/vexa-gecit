@@ -12,7 +12,7 @@ pac_url=$(scutil --proxy | awk '/ProxyAutoConfigURLString/ {print $3}')
 case "$pac_url" in
     http://127.0.0.1:473[23][0-9]/gecit.pac) ;;
     *)
-        echo "Geçit etkin görünmüyor (sistem PAC adresi: ${pac_url:-yok}). Önce Geçit'te Başlat'a basın." >&2
+        echo "Vexa Geçit etkin görünmüyor (sistem PAC adresi: ${pac_url:-yok}). Önce Vexa Geçit'te Başlat'a basın." >&2
         exit 1
         ;;
 esac
@@ -25,7 +25,7 @@ proxy="http://127.0.0.1:$port"
 
 if pgrep -x Discord >/dev/null 2>&1; then
     if [ "${1:-}" != "-y" ]; then
-        printf "Discord açık. Kapatılıp Geçit ile yeniden açılsın mı? [e/H] "
+        printf "Discord açık. Kapatılıp Vexa Geçit ile yeniden açılsın mı? [e/H] "
         read -r cevap
         case "$cevap" in e|E|evet|Evet) ;; *) echo "Vazgeçildi."; exit 0 ;; esac
     fi
@@ -46,4 +46,4 @@ open -a Discord \
     --env "HTTP_PROXY=$proxy" --env "http_proxy=$proxy" \
     --env "NO_PROXY=localhost,127.0.0.1,::1" --env "no_proxy=localhost,127.0.0.1,::1" \
     --args "--proxy-pac-url=$pac_url"
-echo "Discord Geçit ile açıldı (port $port)."
+echo "Discord Vexa Geçit ile açıldı (port $port)."

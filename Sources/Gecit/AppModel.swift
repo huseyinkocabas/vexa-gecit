@@ -109,7 +109,7 @@ final class AppModel: ObservableObject {
         Task {
             await self.recoverLeftovers()
             self.recovering = false
-            // Test hook: `open Geçit.app --args -GecitAutoStart YES` (argument domain only).
+            // Test hook: `open 'Vexa Geçit.app' --args -GecitAutoStart YES` (argument domain only).
             if UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["GecitAutoStart"] != nil {
                 self.start()
             }
@@ -371,7 +371,7 @@ final class AppModel: ObservableObject {
             do {
                 _ = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
                 AppLog.write("Discord Geçit ile açıldı, port \(port)")
-                note = "Discord Geçit ile açıldı. Geçit'i durdurursan Discord doğrudan bağlantıya döner."
+                note = "Discord Vexa Geçit ile açıldı. Vexa Geçit'i durdurursan Discord doğrudan bağlantıya döner."
             } catch {
                 note = "Discord açılamadı: \(error.localizedDescription)"
             }
@@ -647,11 +647,11 @@ final class AppModel: ObservableObject {
             if await runBlocking({ HelperClient.installedVersion() }) != nil {
                 let r = try? await runBlocking { try HelperClient().send(HelperRequest(op: .repair)) }
                 note = r == nil ? "Onarım isteği başarısız oldu." :
-                    (r!.services.isEmpty ? "Geçit'e ait kalmış bir ayar bulunamadı; ağ ayarları temiz." : "Geri alındı: \(r!.services.joined(separator: ", "))")
+                    (r!.services.isEmpty ? "Vexa Geçit'e ait kalmış bir ayar bulunamadı; ağ ayarları temiz." : "Geri alındı: \(r!.services.joined(separator: ", "))")
             } else if Self.systemPACIsOurs() {
-                note = "Geçit'e ait PAC ayarı duruyor ama yardımcı servis yok. Başlat'a basıp Durdur deyin ya da Sistem Ayarları › Ağ › Proxy'lerden 'Otomatik proxy yapılandırması'nı kapatın."
+                note = "Vexa Geçit'e ait PAC ayarı duruyor ama yardımcı servis yok. Başlat'a basıp Durdur deyin ya da Sistem Ayarları › Ağ › Proxy'lerden 'Otomatik proxy yapılandırması'nı kapatın."
             } else {
-                note = "Geçit'e ait kalmış bir ayar bulunamadı; ağ ayarları temiz."
+                note = "Vexa Geçit'e ait kalmış bir ayar bulunamadı; ağ ayarları temiz."
             }
         }
     }

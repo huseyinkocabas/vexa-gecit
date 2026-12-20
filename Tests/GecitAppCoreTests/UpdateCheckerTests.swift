@@ -46,7 +46,7 @@ import GecitCore
 
         // Ad boşsa sürümden üretilir.
         let unnamed = json(["tag_name": "0.3.2", "name": "", "html_url": "https://github.com/huseyin/gecit/releases/tag/0.3.2"])
-        #expect(UpdateChecker.parse(unnamed, repository: "huseyin/gecit")?.name == "Geçit 0.3.2")
+        #expect(UpdateChecker.parse(unnamed, repository: "huseyin/gecit")?.name == "Vexa Geçit 0.3.2")
     }
 
     @Test func validatesRepositoryName() {

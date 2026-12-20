@@ -54,7 +54,7 @@ func confirmAction(_ title: String, _ message: String, _ action: String) -> Bool
 @MainActor
 func openDiscordConfirmed(_ model: AppModel) {
     if !AppModel.discordRunning || confirmAction("Discord yeniden başlatılsın mı?",
-        "Sesli görüşmelerin çalışması için Discord'un Geçit ile açılması gerekir. Açık olan Discord kapatılıp yeniden açılacak.",
+        "Sesli görüşmelerin çalışması için Discord'un Vexa Geçit ile açılması gerekir. Açık olan Discord kapatılıp yeniden açılacak.",
         "Yeniden başlat") {
         model.openDiscord()
     }
@@ -113,7 +113,7 @@ struct PanelStatusTab: View {
                             failed: model.discordEnabled && model.phase == .failed && model.report?.discordHealth == .unreachable,
                             isOn: $model.discordEnabled,
                             canOpen: connected && model.discordEnabled && AppModel.discordInstalled && !model.launchingDiscord,
-                            openHelp: "Discord'u Geçit ile aç (sesli görüşme için gerekli)") {
+                            openHelp: "Discord'u Vexa Geçit ile aç (sesli görüşme için gerekli)") {
                     openDiscordConfirmed(model)
                 }
                 ServiceCard(icon: "gamecontroller", title: "Roblox", status: model.robloxRow,
@@ -121,7 +121,7 @@ struct PanelStatusTab: View {
                             failed: model.robloxEnabled && model.phase == .failed && model.report?.robloxHealth == .unreachable,
                             isOn: $model.robloxEnabled,
                             canOpen: connected && model.robloxEnabled && model.robloxInstalled,
-                            openHelp: "Roblox'u Geçit ile aç") {
+                            openHelp: "Roblox'u Vexa Geçit ile aç") {
                     model.openRoblox()
                 }
             }
@@ -150,7 +150,7 @@ struct PanelStatusTab: View {
                 VexaLogo()
                 Button("Çık") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
-                    .help("Geçit'ten çık; ağ ayarları geri alınır.")
+                    .help("Vexa Geçit'ten çık; ağ ayarları geri alınır.")
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .buttonStyle(.plain)
@@ -443,8 +443,8 @@ struct PanelDiagnosticsTab: View {
                 Button {
                     if confirmAction("Ağ ayarları onarılsın mı?",
                                      model.state.isActive
-                                        ? "Önce bağlantı kapatılır ve Geçit'in proxy ayarı geri alınır."
-                                        : "Geçit'ten kalmış proxy ayarları geri alınır ve sahipsiz motor süreçleri durdurulur. Başka ayarlara dokunulmaz.",
+                                        ? "Önce bağlantı kapatılır ve Vexa Geçit'in proxy ayarı geri alınır."
+                                        : "Vexa Geçit'ten kalmış proxy ayarları geri alınır ve sahipsiz motor süreçleri durdurulur. Başka ayarlara dokunulmaz.",
                                      "Onar") {
                         model.repair()
                     }
@@ -625,9 +625,9 @@ extension ConnectionState {
 extension AppModel {
     var panelTitle: String {
         switch phase {
-        case .off: "Geçit kapalı"
+        case .off: "Vexa Geçit kapalı"
         case .connecting: "Bağlanıyor…"
-        case .connected: "Geçit açık"
+        case .connected: "Vexa Geçit açık"
         case .partial: "Kısmi erişim"
         case .stopping: "Durduruluyor…"
         case .failed:

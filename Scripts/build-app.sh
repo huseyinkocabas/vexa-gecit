@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds build/Geçit.app (release, ad-hoc signed) and, in dist/, a zip, a dmg and one
+# Builds build/Vexa Geçit.app (release, ad-hoc signed) and, in dist/, a zip, a dmg and one
 # SHA-256 file for both. Default is a Universal 2 build (arm64 + x86_64); for a quicker
 # local build run: GECIT_ARCH=arm64 bash Scripts/build-app.sh
 # Ad-hoc signing is for local use only; it is NOT Developer ID signing or notarization.
@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 VERSION="$(sed -n 's/.*appVersion = "\(.*\)".*/\1/p' Sources/GecitCore/Constants.swift)"
 BUILD="$(date +%Y%m%d%H%M)"
-APP="build/Geçit.app"
+APP="build/Vexa Geçit.app"
 
 case "${GECIT_ARCH:-universal}" in
   universal) ARCH_FLAGS=(--arch arm64 --arch x86_64); ARCH_LABEL="universal" ;;
@@ -67,7 +67,7 @@ echo "==> Disk görüntüsü oluşturuluyor: $DMG"
 STAGE="build/dmg-icerik"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/Geçit.app"
+ditto "$APP" "$STAGE/Vexa Geçit.app"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "Vexa Geçit $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 rm -rf "$STAGE"
