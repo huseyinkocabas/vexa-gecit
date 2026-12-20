@@ -36,7 +36,7 @@ When a new version is out, a **Yeni sürüm** (new version) strip appears on Ge�
 
 | What | Result | Date |
 | --- | --- | --- |
-| Discord: messages and voice calls (opened with Geçit's **Aç** button) | ✅ Works | 11 December 2026 |
+| Discord: messages and voice calls (opened with Geçit's **Aç** button) | ✅ Works, clear audio | 11 and 20 December 2026 |
 | Roblox: signing in and joining a game | ✅ Works | 20 December 2026 |
 | Discord voice when Discord is opened normally, with only the system setting | Not tested | |
 | Intel Mac | Not tested | |

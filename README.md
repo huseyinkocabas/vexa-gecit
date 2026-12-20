@@ -34,7 +34,7 @@ Yeni sürüm çıkınca Geçit'in ana ekranında **Yeni sürüm** şeridi görü
 
 | Ne | Sonuç | Tarih |
 | --- | --- | --- |
-| Discord: mesajlar ve sesli görüşme (Geçit'teki **Aç** düğmesiyle) | ✅ Çalışıyor | 11 Aralık 2026 |
+| Discord: mesajlar ve sesli görüşme (Geçit'teki **Aç** düğmesiyle) | ✅ Çalışıyor, ses net | 11 ve 20 Aralık 2026 |
 | Roblox: hesaba giriş ve oyuna katılma | ✅ Çalışıyor | 20 Aralık 2026 |
 | Discord'un yalnızca sistem ayarıyla, normal açılışında sesli görüşme | Denenmedi | |
 | Intel Mac | Denenmedi | |
@@ -79,6 +79,8 @@ Vexa Media logosu ana pencerenin alt satırında da ortadadır; sürüm sağ alt
 ## Discord masaüstü ve sesli görüşme
 
 Sesli görüşmenin çalıştığı doğrulanan düzen, PAC adresinin Discord'a başlatırken doğrudan verildiği düzendir (11 Aralık 2026: ses sunucusu `*.discord.media` bağlantısı motor üzerinden kuruldu, görüşme çalıştı). Bağlıyken Discord satırındaki **Aç** düğmesi Discord'u bu biçimde açar; Discord açıksa önce onay alıp kapatır. Aynı işi terminalden `sh Scripts/discord-gecit-ile-ac.sh` yapar. Discord'un yalnızca sistem PAC'iyle normal açılışında sesin çalışıp çalışmadığı ayrıca doğrulanmadı. Ses akışı (UDP) doğrudan gider; motor UDP taşımaz.
+
+**20 Aralık 2026: Sesli sohbet 0.3.1 sürümüyle yeniden denendi.** **Aç** düğmesiyle açılan Discord'da elle yapılan denemede sesli sohbet çalıştı ve ses net geldi. Ses akışı doğrudan gittiği için bu sonuç, denemenin yapıldığı ağda UDP'nin engellenmediğini de gösterir.
 
 ## Bu değişikliğin teşhisi
 
