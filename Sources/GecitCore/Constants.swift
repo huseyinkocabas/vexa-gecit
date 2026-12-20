@@ -6,8 +6,8 @@ public enum Gecit {
     public static let bundleID = "com.huseyinkocabas.gecit"
 
     /// Güncelleme denetiminin baktığı GitHub deposu, "kullanıcıadı/depo" biçiminde.
-    /// Boşken denetim yapılmaz; depo yayınlanınca yalnızca bu satır doldurulur.
-    public static let releasesRepository = ""
+    /// Boşken denetim yapılmaz. Depo: https://github.com/huseyinkocabas/vexa-gecit
+    public static let releasesRepository = "huseyinkocabas/vexa-gecit"
 
     /// Engine listens only on loopback; the PAC file and the proxy share one port.
     public static let loopbackHost = "127.0.0.1"

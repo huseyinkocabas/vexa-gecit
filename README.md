@@ -125,7 +125,7 @@ bash Scripts/test.sh
 bash Scripts/build-app.sh
 ```
 
-Çıktılar: `build/Vexa Geçit.app` ve `dist/` klasöründe `Vexa-Gecit-0.3.1-universal.zip`, `Vexa-Gecit-0.3.1-universal.dmg` ile ikisinin SHA-256 özetini içeren `Vexa-Gecit-0.3.1-universal.sha256`. Varsayılan derleme Universal 2'dir (arm64 + x86_64). Daha hızlı yerel derleme için `GECIT_ARCH=arm64 bash Scripts/build-app.sh` kullanılır. Paket yerel ad-hoc imzalıdır; Developer ID imzası ve notarization yoktur. Network Extension yetkisi gerektirmez.
+Çıktılar: `build/Vexa Geçit.app` ve `dist/Vexa Geçit 0.3.1/` klasöründe `Vexa-Gecit-0.3.1-universal.zip`, `Vexa-Gecit-0.3.1-universal.dmg` ile ikisinin SHA-256 özetini içeren `Vexa-Gecit-0.3.1-universal.sha256`. GitHub sürümüne yalnızca bu klasördeki üç dosya yüklenir. Varsayılan derleme Universal 2'dir (arm64 + x86_64). Daha hızlı yerel derleme için `GECIT_ARCH=arm64 bash Scripts/build-app.sh` kullanılır; çıktısı yayına karışmasın diye `dist/yerel-arm64/` klasörüne yazılır. Paket yerel ad-hoc imzalıdır; Developer ID imzası ve notarization yoktur. Network Extension yetkisi gerektirmez.
 
 Geçit çalışırken `build/Vexa Geçit.app` yeniden derlenirse çalışan kopya diskte değişir. Önce ⌘Q ile tam çıkış yapın.
 

@@ -1,7 +1,9 @@
 #!/bin/bash
-# Builds build/Vexa Geçit.app (release, ad-hoc signed) and, in dist/, a zip, a dmg and one
-# SHA-256 file for both. Default is a Universal 2 build (arm64 + x86_64); for a quicker
-# local build run: GECIT_ARCH=arm64 bash Scripts/build-app.sh
+# Builds build/Vexa Geçit.app (release, ad-hoc signed) plus a zip, a dmg and one SHA-256
+# file for both. Default is a Universal 2 build (arm64 + x86_64); its files go to
+# "dist/Vexa Geçit <version>/", the folder to upload to a GitHub release, and nothing else.
+# A quicker local build (GECIT_ARCH=arm64 bash Scripts/build-app.sh) goes to
+# dist/yerel-<arch>/ instead, so it can't be mistaken for a release file.
 # Ad-hoc signing is for local use only; it is NOT Developer ID signing or notarization.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -55,11 +57,17 @@ codesign --verify --deep --strict "$APP"
 
 echo "==> Mimariler: $(lipo -archs "$APP/Contents/MacOS/Gecit")"
 
-mkdir -p dist
+# Yayın klasöründe yalnızca bu sürümün yüklenecek üç dosyası bulunur.
+if [[ "$ARCH_LABEL" == "universal" ]]; then
+  OUT="dist/Vexa Geçit $VERSION"
+else
+  OUT="dist/yerel-$ARCH_LABEL"
+fi
+mkdir -p "$OUT"
 NAME="Vexa-Gecit-$VERSION-$ARCH_LABEL"
-ZIP="dist/$NAME.zip"
-DMG="dist/$NAME.dmg"
-SUMS="dist/$NAME.sha256"
+ZIP="$OUT/$NAME.zip"
+DMG="$OUT/$NAME.dmg"
+SUMS="$OUT/$NAME.sha256"
 rm -f "$ZIP" "$DMG" "$SUMS"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
@@ -74,5 +82,9 @@ rm -rf "$STAGE"
 hdiutil verify "$DMG" >/dev/null
 
 # Dosya adlarıyla yazılır; indiren kişi aynı klasörde `shasum -a 256 -c <dosya>.sha256` çalıştırır.
-(cd dist && shasum -a 256 "$NAME.zip" "$NAME.dmg") | tee "$SUMS"
-echo "==> Tamam: $APP, $ZIP, $DMG"
+(cd "$OUT" && shasum -a 256 "$NAME.zip" "$NAME.dmg") | tee "$SUMS"
+echo "==> Tamam: $APP"
+echo "==> Yayın dosyaları: $OUT/"
+if ! grep -q 'releasesRepository = "[^"]' Sources/GecitCore/Constants.swift; then
+  echo "==> Uyarı: Gecit.releasesRepository boş; bu paketin güncelleme denetimi kapalı." >&2
+fi

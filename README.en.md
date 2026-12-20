@@ -67,7 +67,7 @@ bash Scripts/test.sh
 bash Scripts/build-app.sh
 ```
 
-The output is `build/Vexa Geçit.app`, plus `Vexa-Gecit-<version>-universal.zip`, `Vexa-Gecit-<version>-universal.dmg` and `Vexa-Gecit-<version>-universal.sha256` in `dist/`. The default build is Universal 2 (arm64 + x86_64). For a quicker local build, use `GECIT_ARCH=arm64 bash Scripts/build-app.sh`. The package is ad hoc signed; there is no Developer ID signature or notarization.
+The output is `build/Vexa Geçit.app`, plus `Vexa-Gecit-<version>-universal.zip`, `Vexa-Gecit-<version>-universal.dmg` and `Vexa-Gecit-<version>-universal.sha256` in `dist/Vexa Geçit <version>/`. Upload only these three files to a GitHub release. The default build is Universal 2 (arm64 + x86_64). For a quicker local build, use `GECIT_ARCH=arm64 bash Scripts/build-app.sh`; its output goes to `dist/yerel-arm64/` so it can't be mixed up with release files. The package is ad hoc signed; there is no Developer ID signature or notarization.
 
 The full technical documentation (network paths, diagnostics, Roblox details) is in the [Turkish README](README.md).
 
