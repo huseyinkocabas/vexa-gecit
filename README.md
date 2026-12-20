@@ -36,7 +36,7 @@ Yeni sürüm çıkınca Geçit'in ana ekranında **Yeni sürüm** şeridi görü
 | --- | --- | --- |
 | Discord: mesajlar ve sesli görüşme (Geçit'teki **Aç** düğmesiyle) | ✅ Çalışıyor, ses net | 11 ve 20 Aralık 2026 |
 | Roblox: hesaba giriş ve oyuna katılma | ✅ Çalışıyor | 20 Aralık 2026 |
-| Discord'un yalnızca sistem ayarıyla, normal açılışında sesli görüşme | Denenmedi | |
+| Discord'un yalnızca sistem ayarıyla, normal açılışında sesli görüşme | ❌ Çalışmıyor, **Aç** düğmesini kullan | 20 Aralık 2026 |
 | Intel Mac | Denenmedi | |
 
 Başka bir internet sağlayıcısında denediysen sonucu bir issue ile paylaş, tabloya ekleyelim.
@@ -78,7 +78,7 @@ Vexa Media logosu ana pencerenin alt satırında da ortadadır; sürüm sağ alt
 
 ## Discord masaüstü ve sesli görüşme
 
-Sesli görüşmenin çalıştığı doğrulanan düzen, PAC adresinin Discord'a başlatırken doğrudan verildiği düzendir (11 Aralık 2026: ses sunucusu `*.discord.media` bağlantısı motor üzerinden kuruldu, görüşme çalıştı). Bağlıyken Discord satırındaki **Aç** düğmesi Discord'u bu biçimde açar; Discord açıksa önce onay alıp kapatır. Aynı işi terminalden `sh Scripts/discord-gecit-ile-ac.sh` yapar. Discord'un yalnızca sistem PAC'iyle normal açılışında sesin çalışıp çalışmadığı ayrıca doğrulanmadı. Ses akışı (UDP) doğrudan gider; motor UDP taşımaz.
+Sesli görüşmenin çalıştığı doğrulanan düzen, PAC adresinin Discord'a başlatırken doğrudan verildiği düzendir (11 Aralık 2026: ses sunucusu `*.discord.media` bağlantısı motor üzerinden kuruldu, görüşme çalıştı). Bağlıyken Discord satırındaki **Aç** düğmesi Discord'u bu biçimde açar; Discord açıksa önce onay alıp kapatır. Aynı işi terminalden `sh Scripts/discord-gecit-ile-ac.sh` yapar. Discord Dock'tan ya da Launchpad'den normal açıldığında (yalnızca sistem PAC'iyle) sesli sohbet çalışmadı (20 Aralık 2026); sesli sohbet için **Aç** düğmesi gerekir. Ses akışı (UDP) doğrudan gider; motor UDP taşımaz.
 
 **20 Aralık 2026: Sesli sohbet 0.3.1 sürümüyle yeniden denendi.** **Aç** düğmesiyle açılan Discord'da elle yapılan denemede sesli sohbet çalıştı ve ses net geldi. Ses akışı doğrudan gittiği için bu sonuç, denemenin yapıldığı ağda UDP'nin engellenmediğini de gösterir.
 

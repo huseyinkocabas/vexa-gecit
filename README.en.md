@@ -38,7 +38,7 @@ When a new version is out, a **Yeni sürüm** (new version) strip appears on Ge�
 | --- | --- | --- |
 | Discord: messages and voice calls (opened with Geçit's **Aç** button) | ✅ Works, clear audio | 11 and 20 December 2026 |
 | Roblox: signing in and joining a game | ✅ Works | 20 December 2026 |
-| Discord voice when Discord is opened normally, with only the system setting | Not tested | |
+| Discord voice when Discord is opened normally, with only the system setting | ❌ Doesn't work, use the **Aç** button | 20 December 2026 |
 | Intel Mac | Not tested | |
 
 If you tried it with another internet provider, please share the result in an issue.
