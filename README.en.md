@@ -1,4 +1,4 @@
-# Geçit
+# Vexa Geçit
 
 **A Discord and Roblox access app for macOS that leaves your Mac's settings intact.** It is not a VPN: your traffic does not leave the country and it does not slow your connection down the way a VPN does. Geçit only changes how the start of a blocked connection is sent, so the internet provider's filter cannot read it.
 
@@ -17,7 +17,7 @@ Geçit was built for the Discord and Roblox blocks in Türkiye. Its interface is
 
 ## Download and install
 
-1. Download `Gecit-<version>-universal.dmg` from the [Releases](../../releases) page.
+1. Download `Vexa-Gecit-<version>-universal.dmg` from the [Releases](../../releases) page.
 2. Open the DMG and drag **Geçit** into **Applications**.
 3. macOS warns you the first time you open Geçit, because the app is not notarized by Apple. Go to **System Settings → Privacy & Security** and choose **Open Anyway** for Geçit.
 4. Press **Başlat** (Start). The first time, macOS asks once for administrator approval to install the helper service.
@@ -25,7 +25,7 @@ Geçit was built for the Discord and Roblox blocks in Türkiye. Its interface is
 To check that the download was not altered, put the DMG, the ZIP and the `.sha256` file in one folder and run:
 
 ```sh
-shasum -a 256 -c Gecit-<version>-universal.sha256
+shasum -a 256 -c Vexa-Gecit-<version>-universal.sha256
 ```
 
 ### Updating
@@ -67,10 +67,16 @@ bash Scripts/test.sh
 bash Scripts/build-app.sh
 ```
 
-The output is `build/Geçit.app`, plus `Gecit-<version>-universal.zip`, `Gecit-<version>-universal.dmg` and `Gecit-<version>-universal.sha256` in `dist/`. The default build is Universal 2 (arm64 + x86_64). For a quicker local build, use `GECIT_ARCH=arm64 bash Scripts/build-app.sh`. The package is ad hoc signed; there is no Developer ID signature or notarization.
+The output is `build/Geçit.app`, plus `Vexa-Gecit-<version>-universal.zip`, `Vexa-Gecit-<version>-universal.dmg` and `Vexa-Gecit-<version>-universal.sha256` in `dist/`. The default build is Universal 2 (arm64 + x86_64). For a quicker local build, use `GECIT_ARCH=arm64 bash Scripts/build-app.sh`. The package is ad hoc signed; there is no Developer ID signature or notarization.
 
 The full technical documentation (network paths, diagnostics, Roblox details) is in the [Turkish README](README.md).
 
 ## Disclaimer
 
 Geçit is not affiliated with, endorsed by or connected to Discord or Roblox.
+
+## License
+
+The source code is released under the [MIT License](LICENSE): you may use, change and redistribute it, as long as you keep the license text and copyright line. The software is provided "as is", without warranty.
+
+The "Vexa Media" name and the Vexa logos in `Packaging/Marka/` are not covered by this license. If you reuse the code in your own app, remove the logo or replace it with your own.

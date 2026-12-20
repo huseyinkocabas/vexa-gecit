@@ -56,7 +56,7 @@ codesign --verify --deep --strict "$APP"
 echo "==> Mimariler: $(lipo -archs "$APP/Contents/MacOS/Gecit")"
 
 mkdir -p dist
-NAME="Gecit-$VERSION-$ARCH_LABEL"
+NAME="Vexa-Gecit-$VERSION-$ARCH_LABEL"
 ZIP="dist/$NAME.zip"
 DMG="dist/$NAME.dmg"
 SUMS="dist/$NAME.sha256"
@@ -69,7 +69,7 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/Geçit.app"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Geçit $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+hdiutil create -volname "Vexa Geçit $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 rm -rf "$STAGE"
 hdiutil verify "$DMG" >/dev/null
 

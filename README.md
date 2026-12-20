@@ -1,4 +1,4 @@
-# Geçit
+# Vexa Geçit
 
 **Mac'inin ayarlarını bozmayan Discord ve Roblox erişim uygulaması.** VPN değildir: trafiğin başka bir ülkeye gitmez, VPN gibi bağlantını yavaşlatmaz. Geçit yalnızca engellenen bağlantıların başlangıcını, internet sağlayıcısının okuyamayacağı biçimde gönderir.
 
@@ -15,7 +15,7 @@
 
 ## İndir ve kur
 
-1. [Releases](../../releases) sayfasından `Gecit-<sürüm>-universal.dmg` dosyasını indir.
+1. [Releases](../../releases) sayfasından `Vexa-Gecit-<sürüm>-universal.dmg` dosyasını indir.
 2. DMG'yi aç ve **Geçit**'i **Applications** klasörüne sürükle.
 3. Geçit'i ilk kez açtığında macOS uyarı verir, çünkü uygulama Apple tarafından onaylanmış (notarize) değildir. **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünde Geçit için **Yine de Aç**'a bas.
 4. **Başlat**'a bas. İlk seferde yardımcı servisi kurmak için bir kez yönetici onayı istenir.
@@ -23,7 +23,7 @@
 İndirdiğin dosyanın değiştirilmediğini doğrulamak için DMG, ZIP ve `.sha256` dosyalarını aynı klasöre koyup Terminal'de şunu çalıştır:
 
 ```sh
-shasum -a 256 -c Gecit-<sürüm>-universal.sha256
+shasum -a 256 -c Vexa-Gecit-<sürüm>-universal.sha256
 ```
 
 ### Güncelleme
@@ -125,7 +125,7 @@ bash Scripts/test.sh
 bash Scripts/build-app.sh
 ```
 
-Çıktılar: `build/Geçit.app` ve `dist/` klasöründe `Gecit-0.3.1-universal.zip`, `Gecit-0.3.1-universal.dmg` ile ikisinin SHA-256 özetini içeren `Gecit-0.3.1-universal.sha256`. Varsayılan derleme Universal 2'dir (arm64 + x86_64). Daha hızlı yerel derleme için `GECIT_ARCH=arm64 bash Scripts/build-app.sh` kullanılır. Paket yerel ad-hoc imzalıdır; Developer ID imzası ve notarization yoktur. Network Extension yetkisi gerektirmez.
+Çıktılar: `build/Geçit.app` ve `dist/` klasöründe `Vexa-Gecit-0.3.1-universal.zip`, `Vexa-Gecit-0.3.1-universal.dmg` ile ikisinin SHA-256 özetini içeren `Vexa-Gecit-0.3.1-universal.sha256`. Varsayılan derleme Universal 2'dir (arm64 + x86_64). Daha hızlı yerel derleme için `GECIT_ARCH=arm64 bash Scripts/build-app.sh` kullanılır. Paket yerel ad-hoc imzalıdır; Developer ID imzası ve notarization yoktur. Network Extension yetkisi gerektirmez.
 
 Geçit çalışırken `build/Geçit.app` yeniden derlenirse çalışan kopya diskte değişir. Önce ⌘Q ile tam çıkış yapın.
 
@@ -165,3 +165,9 @@ Otomatik testler Discord kapsamı/profil ayrımı, PAC geri alma, native doğrud
 - [libcurl ortam değişkenleri](https://curl.se/libcurl/c/libcurl-env.html): süreçte proxy ve NO_PROXY davranışı; Roblox'un kurulu sürümünde ayrıca ölçüldü.
 - [Apple — NSWorkspace.OpenConfiguration.environment](https://developer.apple.com/documentation/appkit/nsworkspace/openconfiguration/environment): yeni uygulama örneğine özel ortam; sandbox'lı çağırıcıda ortamın yok sayıldığı sınırlaması. Geçit App Sandbox kullanmıyor.
 - [Creator Hub — Authentication](https://create.roblox.com/docs/cloud/reference/domains/auth), [Games](https://create.roblox.com/docs/cloud/reference/domains/games), [Asset Delivery](https://create.roblox.com/docs/cloud/reference/domains/assetdelivery): HTTPS hizmetleri ile gerçek oturum/oyun sunucusu bağlantısının ayrımı.
+
+## Lisans
+
+Kaynak kod [MIT Lisansı](LICENSE) ile açıktır: kullanabilir, değiştirebilir ve dağıtabilirsin; lisans metnini ve telif satırını korumak yeterlidir. Yazılım "olduğu gibi" sunulur, hiçbir garanti verilmez.
+
+"Vexa Media" adı ve `Packaging/Marka/` klasöründeki Vexa logoları bu lisansın kapsamında değildir. Kodu kendi uygulamanda kullanırsan logoyu çıkar ya da kendi logonla değiştir.
