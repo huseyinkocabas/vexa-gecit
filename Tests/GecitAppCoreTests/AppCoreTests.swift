@@ -320,7 +320,11 @@ let allDiscord = Set(CheckID.discordChecks)
         // Kill only the owner PID: Foundation's terminate() can signal the whole
         // process group, which would also kill the fixture's bridge child.
         kill(owner.processIdentifier, SIGKILL)
-        owner.waitUntilExit()
+        // waitUntilExit() kullanılmaz: bu test ana iş parçacığında koşabilir; Foundation'ın
+        // "süreç bitti" haberi de ana kuyruğu beklediğinden test ara sıra sonsuza dek takılırdı.
+        // Task.sleep ile beklemek kuyruğu serbest bırakır.
+        for _ in 0..<100 where owner.isRunning { try await Task.sleep(nanoseconds: 50_000_000) }
+        #expect(!owner.isRunning)
         var bypassed = false
         for _ in 0..<60 {
             if let data = try? await request("/health"), let health = try? JSONDecoder().decode(EngineHealth.self, from: data), health.nativeEnabled == false {
