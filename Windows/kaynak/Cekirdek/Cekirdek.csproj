@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Gecit.Cekirdek</AssemblyName>
+    <RootNamespace>Gecit</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Arayüz önizlemesi örnek durumlar kurar. -->
+    <InternalsVisibleTo Include="VexaGecit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>VexaGecit</AssemblyName>
+    <RootNamespace>Gecit.Arayuz</RootNamespace>
+    <Product>Vexa Geçit</Product>
+    <AssemblyTitle>Vexa Geçit</AssemblyTitle>
+    <ApplicationIcon>Varliklar/uygulama.ico</ApplicationIcon>
+    <ApplicationManifest>uygulama.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cekirdek/Cekirdek.csproj" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <AvaloniaResource Include="Varliklar/**" />
+  </ItemGroup>
+</Project>

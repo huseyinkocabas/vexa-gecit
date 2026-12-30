@@ -1,0 +1,12 @@
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+charset = utf-8
+
+# Türkçe Windows'ta "I" -> "ı" dönüşümü alan adı karşılaştırmalarını bozar:
+# kültüre bağlı metin işlemleri derleme hatasıdır.
+dotnet_diagnostic.CA1304.severity = error
+dotnet_diagnostic.CA1310.severity = error
+dotnet_diagnostic.CA1311.severity = error

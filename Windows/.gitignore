@@ -1,0 +1,5 @@
+# Yerel araçlar (.NET SDK ve paket önbelleği) ve derleme çıktıları
+.araclar/
+bin/
+obj/
+dist/

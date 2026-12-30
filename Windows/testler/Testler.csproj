@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dış test kütüphanesi kullanılmaz: küçük bir çalıştırıcı yeterlidir. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Gecit.Testler</AssemblyName>
+    <RootNamespace>Gecit.Testler</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../kaynak/Cekirdek/Cekirdek.csproj" />
+  </ItemGroup>
+</Project>

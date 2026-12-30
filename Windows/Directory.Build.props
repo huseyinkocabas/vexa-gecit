@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Kültürden bağımsız çalışır: Türkçe Windows'ta büyük/küçük harf kuralı alan adlarını bozmasın. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Version>0.3.1</Version>
+    <Company>Vexa Media</Company>
+    <Product>Vexa Geçit</Product>
+    <Copyright>MIT Lisansı</Copyright>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Geliştiricinin klasör yolu (kullanıcı adı) derlenen dosyalara yazılmaz. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/gecit/</PathMap>
+    <DebugType>embedded</DebugType>
+    <NuGetAudit>true</NuGetAudit>
+  </PropertyGroup>
+</Project>

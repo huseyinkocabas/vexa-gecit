@@ -1,0 +1,29 @@
+VEXA GEÇİT (Windows)
+Discord ve Roblox erişim uygulaması. VPN değildir.
+
+GEREKEN: 64 bit Windows 10 (1809 ve üstü) ya da Windows 11. Yönetici izni ve ek kurulum gerekmez.
+
+KURULUM
+1. ZIP dosyasına sağ tıkla, "Tümünü ayıkla"yı seç. (ZIP'in içinden çalıştırma.)
+2. VexaGecit.exe dosyasını kalıcı bir klasöre koy; örneğin Belgeler\Vexa Gecit.
+3. Çift tıkla. Uygulama imzalı olmadığı için Windows "bilgisayarınızı korudu" diyebilir:
+   önce "Ek bilgi", sonra "Yine de çalıştır".
+4. Başlat'a bas. Yeşil "Bağlı" yazınca Discord'un yanındaki "Aç" düğmesini kullan.
+
+BİLMEN GEREKENLER
+- Yalnızca Discord ve Roblox yönlendirilir; diğer siteler her zamanki gibi gider.
+- Pencereyi kapatınca uygulama sağ alttaki bildirim alanında çalışmaya devam eder.
+  Çıkmak için simgeye sağ tıkla, "Çık"ı seç.
+- Durdur'da ve çıkışta Windows proxy ayarı eski hâline döner.
+- Roblox'u uygulamadaki "Aç" ile başlat. Tarayıcıdaki "Oyna" düğmesi Vexa Geçit'i kullanmaz.
+- Firefox kullanıyorsan ağ ayarlarında "Sistem proxy ayarlarını kullan" seçili olmalı.
+
+BİR ŞEY TERS GİDERSE
+- Tanılama > Ağ ayarlarını onar.
+- Uygulama açılmıyorsa: Windows Ayarları > Ağ ve İnternet > Proxy > "Kurulum betiği kullan"ı kapat.
+- Tanılama > Tanılama dosyasını kaydet: Masaüstü'ne bir ZIP yazar. İçinde kullanıcı adın,
+  parola ya da mesaj yoktur; hiçbir yere kendiliğinden gönderilmez.
+
+KALDIRMA
+Ayarlar'da "Windows açılınca başlat"ı kapat, uygulamadan çık, VexaGecit.exe'yi ve
+%LOCALAPPDATA%\Vexa Gecit klasörünü sil.
